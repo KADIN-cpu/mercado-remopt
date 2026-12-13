@@ -1,4 +1,4 @@
-import { DataTypes, Op, type QueryInterface } from 'sequelize';
+import { DataTypes, Op, fn, type QueryInterface } from 'sequelize';
 
 export async function up({ context: qi }: { context: QueryInterface }) {
   await qi.createTable('products', {
@@ -6,8 +6,8 @@ export async function up({ context: qi }: { context: QueryInterface }) {
     name: { type: DataTypes.STRING(120), allowNull: false },
     price_cents: { type: DataTypes.INTEGER, allowNull: false },
     stock: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
-    created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
-    updated_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
+    created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: fn('NOW') },
+    updated_at: { type: DataTypes.DATE, allowNull: false, defaultValue: fn('NOW') },
   });
 
   // Última linha de defesa: o banco recusa estoque negativo e preço não positivo,
