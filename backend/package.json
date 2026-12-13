@@ -6,7 +6,9 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node dist/database/migrate.js",
+    "db:migrate:dev": "tsx src/database/migrate.ts"
   },
   "type": "commonjs",
   "dependencies": {
