@@ -19,6 +19,7 @@ import { clearCart, removeItem, selectCartCount, selectCartItems, selectCartTota
 import { fetchProducts } from '@/store/productsSlice';
 import { useAppDispatch, useAppSelector } from '@/store/store';
 import { closeCart } from '@/store/uiSlice';
+import { DeliverySection } from './delivery/DeliverySection';
 import { Price } from './Price';
 import { ProductArt } from './ProductArt';
 
@@ -32,8 +33,15 @@ export function CartDrawer() {
   const count = useAppSelector(selectCartCount);
   const totalCents = useAppSelector(selectCartTotalCents);
   const user = useAppSelector((state) => state.auth.user);
+  const delivery = useAppSelector((state) => state.delivery);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
+
+  // Frete exibido (o valor cobrado é recalculado pelo backend na compra).
+  const isDelivery = delivery.mode === 'entrega';
+  const quote = isDelivery ? delivery.quote : null;
+  const shippingCents = quote && totalCents < quote.freeShippingFromCents ? quote.feeCents : 0;
+  const canCheckout = !isDelivery || Boolean(quote?.deliverable);
 
   const close = () => {
     dispatch(closeCart());
@@ -44,7 +52,10 @@ export function CartDrawer() {
     setSubmitting(true);
     setFeedback(null);
     try {
-      const order = await api.createOrder(items.map(({ productId, quantity }) => ({ productId, quantity })));
+      const order = await api.createOrder(
+        items.map(({ productId, quantity }) => ({ productId, quantity })),
+        isDelivery ? delivery.form : undefined,
+      );
       dispatch(clearCart());
       setFeedback({ kind: 'success', order });
     } catch (err) {
@@ -77,6 +88,11 @@ export function CartDrawer() {
               </Typography>
               <Typography color="text.secondary" sx={{ mt: 1 }}>
                 Pedido {formatOrderNumber(feedback.order.id)} · total de {formatCents(feedback.order.totalCents)}
+              </Typography>
+              <Typography color="text.secondary" sx={{ mt: 0.5, fontSize: '0.85rem' }}>
+                {feedback.order.delivery.type === 'entrega'
+                  ? `Entrega em ${feedback.order.delivery.address}`
+                  : 'Retirada na loja (Praça da Sé, São Paulo)'}
               </Typography>
               <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', mt: 3, flexWrap: 'wrap' }}>
                 <Button variant="outlined" component={Link} href="/historico" onClick={close}>
@@ -149,20 +165,32 @@ export function CartDrawer() {
               </Box>
             </Box>
           ))}
+
+          {items.length > 0 && <DeliverySection itemsSubtotalCents={totalCents} />}
         </Box>
 
         {items.length > 0 && (
           <Box sx={{ borderTop: `1px solid ${tokens.line}`, px: 2.5, py: 2, bgcolor: tokens.imageBg }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Typography>
-                Subtotal ({count} {count === 1 ? 'item' : 'itens'}):
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
+              <Typography sx={{ fontSize: 'inherit' }}>
+                Itens ({count}):
               </Typography>
-              <Price cents={totalCents} size="small" />
+              <Typography sx={{ fontSize: 'inherit' }}>{formatCents(totalCents)}</Typography>
             </Box>
-            <Button variant="contained" size="large" fullWidth onClick={checkout} disabled={submitting} sx={{ mt: 1.5, py: 1.2 }}
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', mt: 0.5 }}>
+              <Typography sx={{ fontSize: 'inherit' }}>Frete:</Typography>
+              <Typography sx={{ fontSize: 'inherit', color: isDelivery && !quote ? 'text.secondary' : 'text.primary' }}>
+                {!isDelivery ? 'Grátis (retirada)' : !quote ? 'calcule acima' : shippingCents === 0 ? 'Grátis' : formatCents(shippingCents)}
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1, pt: 1, borderTop: `1px solid ${tokens.line}` }}>
+              <Typography sx={{ fontWeight: 700 }}>Total:</Typography>
+              <Price cents={totalCents + shippingCents} size="small" />
+            </Box>
+            <Button variant="contained" size="large" fullWidth onClick={checkout} disabled={submitting || !canCheckout} sx={{ mt: 1.5, py: 1.2 }}
               startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
             >
-              {submitting ? 'Finalizando…' : 'Finalizar compra'}
+              {submitting ? 'Finalizando…' : !canCheckout ? (quote ? 'Endereço fora da área de entrega' : 'Calcule o frete para continuar') : 'Finalizar compra'}
             </Button>
             <Typography sx={{ mt: 1, fontSize: '0.75rem', color: 'text.secondary', textAlign: 'center' }}>
               {user ? `Comprando como ${user.firstName}. ` : ''}Preço e estoque são conferidos de novo na hora da compra.

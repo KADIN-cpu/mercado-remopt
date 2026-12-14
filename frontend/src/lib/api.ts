@@ -15,11 +15,56 @@ export interface OrderItem {
   subtotalCents: number;
 }
 
+export type DeliveryType = 'retirada' | 'entrega';
+
 export interface Order {
   id: number;
   createdAt: string;
+  /** Soma dos itens, sem frete. */
+  itemsSubtotalCents: number;
+  shippingCents: number;
+  /** Itens + frete. */
   totalCents: number;
+  delivery: { type: DeliveryType; address: string | null; distanceMeters: number | null };
   items: OrderItem[];
+}
+
+export interface CepAddress {
+  cep: string;
+  street: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+}
+
+export interface SavedAddress extends CepAddress {
+  number: string;
+  complement: string;
+}
+
+export interface DeliveryInput {
+  cep: string;
+  number: string;
+  complement: string;
+}
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface ShippingQuote {
+  address: SavedAddress;
+  formattedAddress: string;
+  location: LatLng;
+  store: { name: string; address: string; location: LatLng };
+  distanceMeters: number;
+  etaMinutes: number;
+  deliverable: boolean;
+  feeCents: number;
+  freeShippingFromCents: number;
+  maxDistanceMeters: number;
+  source: 'google' | 'estimate';
 }
 
 export interface OrderItemInput {
@@ -37,6 +82,7 @@ export interface User {
   email: string;
   avatarUrl: string | null;
   hasGoogle: boolean;
+  address: SavedAddress | null;
 }
 
 export interface RegisterInput {
@@ -90,7 +136,13 @@ export const api = {
   listProducts: () => request<Product[]>('/products'),
   listOrders: () => request<Order[]>('/orders'),
   // Só ids e quantidades: preço e total são calculados pelo backend.
-  createOrder: (items: OrderItemInput[]) => post<Order>('/orders', { items }),
+  // Sem "delivery" é retirada na loja. O frete é recalculado pelo backend.
+  createOrder: (items: OrderItemInput[], delivery?: DeliveryInput) => post<Order>('/orders', { items, delivery }),
+
+  lookupCep: (cep: string) => request<CepAddress>(`/shipping/cep/${cep}`),
+  quoteShipping: (input: DeliveryInput) => post<ShippingQuote>('/shipping/quote', input),
+  saveAddress: (input: DeliveryInput) =>
+    request<User>('/auth/address', { method: 'PUT', body: JSON.stringify(input) }),
 
   authConfig: () => request<{ googleClientId: string | null }>('/auth/config'),
   me: () => request<User>('/auth/me'),

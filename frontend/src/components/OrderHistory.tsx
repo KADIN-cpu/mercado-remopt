@@ -83,6 +83,38 @@ export function OrderHistory() {
                 </Box>
               ))}
             </Box>
+
+            <Box
+              sx={{
+                borderTop: `1px solid ${tokens.line}`,
+                px: 2.5,
+                py: 1.5,
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: 2,
+                flexWrap: 'wrap',
+                fontSize: '0.85rem',
+                color: 'text.secondary',
+              }}
+            >
+              <Typography sx={{ fontSize: 'inherit' }}>
+                {order.delivery.type === 'entrega' ? (
+                  <>
+                    <strong>Entrega:</strong> {order.delivery.address}
+                    {order.delivery.distanceMeters !== null &&
+                      ` · ${(order.delivery.distanceMeters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`}
+                  </>
+                ) : (
+                  <>
+                    <strong>Retirada na loja</strong>
+                  </>
+                )}
+              </Typography>
+              <Typography sx={{ fontSize: 'inherit' }}>
+                Itens {formatCents(order.itemsSubtotalCents)} + frete{' '}
+                {order.shippingCents === 0 ? 'grátis' : formatCents(order.shippingCents)}
+              </Typography>
+            </Box>
           </Box>
         ))}
       </Box>
