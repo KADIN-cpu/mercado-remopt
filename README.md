@@ -264,33 +264,6 @@ no backend.
 
 ---
 
-## Uso de IA
-
-Usei o **Claude Code** (Claude, da Anthropic) como par de programação em todas as etapas: estrutura do
-projeto, modelos e migrações, regras da compra, testes, frontend e este README. Os commits feitos com
-ajuda dele têm a linha `Co-Authored-By: Claude`.
-
-**Como conferi o que foi gerado:**
-
-- **Rodando de verdade no Docker** a cada etapa, e não só compilando. Foi assim que apareceu um bug: o
-  seed falhava porque `DataTypes.NOW` não vira valor padrão no `createTable`. Ele foi corrigido num
-  commit separado.
-- **Chamadas manuais à API** (com `curl`) para cada caso: compra certa, sem estoque, produto
-  inexistente, carrinho vazio, quantidades inválidas e JSON quebrado, sempre conferindo no banco (`psql`)
-  se o estoque e as compras ficaram certos.
-- **Teste de carga simples:** 20 compras simultâneas de um produto com estoque 3 resultaram em
-  exatamente 3 vendas. Depois, 30 compras simultâneas com os mesmos produtos em ordens invertidas não
-  deram deadlock nem venda pela metade.
-- **Conferindo se os testes pegam o bug:** tirei a trava `FOR UPDATE` e confirmei que o teste de
-  concorrência falha. Também revisei os valores esperados nos testes; numa delas, a conta errada estava
-  no próprio teste, não no código.
-- **Pelo navegador:** adicionar ao carrinho, limite de estoque, erro de estoque causado por outra compra
-  no meio do caminho, compra confirmada, histórico e layout no celular.
-- **Lendo o código** e o caminho de uma compra, da tela até o banco, para conseguir explicar e alterar
-  cada parte.
-
----
-
 ## Estrutura
 
 ```
