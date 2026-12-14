@@ -3,145 +3,161 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import MenuItem from '@mui/material/MenuItem';
 import Skeleton from '@mui/material/Skeleton';
+import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError, api, type Product } from '@/lib/api';
+import { useEffect, useMemo, useState } from 'react';
+import type { Product } from '@/lib/api';
 import { tokens } from '@/lib/theme';
-import { syncWithProducts } from '@/store/cartSlice';
-import { useAppDispatch } from '@/store/store';
-import { CartPanel } from './CartPanel';
-import { ProductRow } from './ProductRow';
+import { fetchProducts } from '@/store/productsSlice';
+import { useAppDispatch, useAppSelector } from '@/store/store';
+import { openCart } from '@/store/uiSlice';
+import { ProductCard } from './ProductCard';
+
+type Sort = 'name' | 'price-asc' | 'price-desc';
 
 // Busca sem diferenciar acentos e maiúsculas: "acucar" encontra "Açúcar".
 const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
+const sorters: Record<Sort, (a: Product, b: Product) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name, 'pt-BR'),
+  'price-asc': (a, b) => a.priceCents - b.priceCents,
+  'price-desc': (a, b) => b.priceCents - a.priceCents,
+};
+
 export function ProductsPage() {
   const dispatch = useAppDispatch();
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-
-  const loadProducts = useCallback(
-    () =>
-      api
-        .listProducts()
-        .then((list) => {
-          setProducts(list);
-          setError(null);
-          // Mantém o carrinho coerente com o estoque mais recente.
-          dispatch(syncWithProducts(list));
-        })
-        .catch((err) => {
-          setError(err instanceof ApiError ? err.message : 'Não foi possível carregar os produtos.');
-        }),
-    [dispatch],
-  );
+  const { items: products, error } = useAppSelector((state) => state.products);
+  const search = useAppSelector((state) => state.ui.search);
+  const [sort, setSort] = useState<Sort>('name');
+  const [hideSoldOut, setHideSoldOut] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
 
   useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    dispatch(fetchProducts());
+  }, [dispatch]);
 
   const visible = useMemo(() => {
     const term = normalize(search.trim());
-    return (products ?? []).filter((product) => normalize(product.name).includes(term));
-  }, [products, search]);
+    return (products ?? [])
+      .filter((p) => normalize(p.name).includes(term))
+      .filter((p) => !hideSoldOut || p.stock > 0)
+      .toSorted(sorters[sort]);
+  }, [products, search, hideSoldOut, sort]);
 
   return (
-    <Box sx={{ maxWidth: 1200, mx: 'auto', px: { xs: 2, md: 4 }, pt: { xs: 5, md: 9 }, pb: 10 }}>
+    <Box sx={{ maxWidth: 1280, mx: 'auto', px: { xs: 2, md: 3 }, py: { xs: 2.5, md: 4 } }}>
+      <Box
+        sx={{
+          bgcolor: 'background.paper',
+          border: `1px solid ${tokens.line}`,
+          borderRadius: 2,
+          px: 2,
+          py: 1.5,
+          mb: 2.5,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 2,
+          flexWrap: 'wrap',
+        }}
+      >
+        <Typography sx={{ flex: 1, minWidth: 200 }}>
+          {products ? (
+            <>
+              <strong>{visible.length}</strong> {visible.length === 1 ? 'produto' : 'produtos'}
+              {search.trim() && (
+                <>
+                  {' '}
+                  para <strong>“{search.trim()}”</strong>
+                </>
+              )}
+            </>
+          ) : (
+            'Carregando produtos…'
+          )}
+        </Typography>
+        <FormControlLabel
+          control={<Checkbox size="small" checked={hideSoldOut} onChange={(e) => setHideSoldOut(e.target.checked)} />}
+          label="Ocultar esgotados"
+        />
+        <TextField select label="Ordenar por" value={sort} onChange={(e) => setSort(e.target.value as Sort)} sx={{ minWidth: 180 }}>
+          <MenuItem value="name">Nome (A–Z)</MenuItem>
+          <MenuItem value="price-asc">Menor preço</MenuItem>
+          <MenuItem value="price-desc">Maior preço</MenuItem>
+        </TextField>
+      </Box>
+
+      {error && (
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => dispatch(fetchProducts())}>
+              Tentar de novo
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
+      )}
+
       <Box
         component="section"
+        aria-label="Produtos"
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', md: '7fr 5fr' },
-          gap: { xs: 3, md: 6 },
-          alignItems: 'end',
-          mb: { xs: 5, md: 8 },
+          // 2 colunas no celular, como as lojas online; no computador, quantas couberem.
+          gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fill, minmax(230px, 1fr))' },
+          gap: { xs: 1.25, sm: 2 },
         }}
       >
-        <Box>
-          <Typography variant="overline" color="text.secondary" component="p">
-            Mercearia · {products ? `${products.length} produtos` : 'carregando'}
-          </Typography>
-          <Typography variant="h1" sx={{ mt: 1 }}>
-            Produtos da <em>casa</em>
-          </Typography>
-        </Box>
-        <Box>
-          <Typography color="text.secondary" sx={{ maxWidth: 440, mb: 2.5 }}>
-            Escolha a quantidade, adicione ao carrinho e finalize a compra. Itens esgotados ficam visíveis, mas não
-            podem ser adicionados.
-          </Typography>
-          <TextField
-            label="Buscar produto"
-            placeholder="Ex.: arroz, café"
-            size="small"
-            fullWidth
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            sx={{ maxWidth: 440, '& .MuiOutlinedInput-root': { bgcolor: 'background.paper' } }}
-          />
-        </Box>
-      </Box>
-
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 8fr) minmax(320px, 4fr)' },
-          gap: { xs: 5, md: 6 },
-          alignItems: 'start',
-        }}
-      >
-        <Box component="section" aria-label="Lista de produtos">
-          {error && (
-            <Alert
-              severity="error"
-              action={
-                <Button color="inherit" size="small" onClick={loadProducts}>
-                  Tentar de novo
-                </Button>
-              }
-              sx={{ mb: 2 }}
-            >
-              {error}
-            </Alert>
-          )}
-
-          {!products && !error && <ProductListSkeleton />}
-
-          {products && (
-            <Box component="ol" sx={{ listStyle: 'none', p: 0, m: 0, borderBottom: `1px solid ${tokens.line}` }}>
-              {visible.map((product, index) => (
-                <ProductRow key={product.id} product={product} index={index} />
-              ))}
-              {visible.length === 0 && (
-                <Box component="li" sx={{ py: 4, borderTop: `1px solid ${tokens.line}` }}>
-                  <Typography color="text.secondary">Nenhum produto encontrado para “{search}”.</Typography>
-                </Box>
-              )}
+        {!products && !error &&
+          Array.from({ length: 8 }, (_, i) => (
+            <Box key={i} sx={{ bgcolor: 'background.paper', borderRadius: 2, p: 2, border: `1px solid ${tokens.line}` }}>
+              <Skeleton variant="rounded" height={180} />
+              <Skeleton sx={{ mt: 1.5 }} width="80%" />
+              <Skeleton width="40%" height={36} />
+              <Skeleton variant="rounded" height={36} sx={{ mt: 2, borderRadius: 999 }} />
             </Box>
-          )}
-        </Box>
+          ))}
 
-        <CartPanel onPurchaseFinished={loadProducts} />
+        {visible.map((product) => (
+          <ProductCard key={product.id} product={product} onAdded={(name, qty) => setAdded(`${qty}× ${name}`)} />
+        ))}
       </Box>
-    </Box>
-  );
-}
 
-function ProductListSkeleton() {
-  return (
-    <Box aria-busy="true" aria-label="Carregando produtos">
-      {Array.from({ length: 6 }, (_, i) => (
-        <Box key={i} sx={{ display: 'flex', gap: 2.5, py: 2.5, borderTop: `1px solid ${tokens.line}` }}>
-          <Skeleton variant="rectangular" width={64} height={64} />
-          <Box sx={{ flex: 1 }}>
-            <Skeleton width="45%" height={28} />
-            <Skeleton width="25%" />
-          </Box>
+      {products && visible.length === 0 && (
+        <Box sx={{ textAlign: 'center', py: 8 }}>
+          <Typography variant="h2">Nenhum produto encontrado</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1 }}>
+            Tente buscar por outro nome.
+          </Typography>
         </Box>
-      ))}
+      )}
+
+      <Snackbar
+        open={added !== null}
+        autoHideDuration={3500}
+        onClose={() => setAdded(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          severity="success"
+          variant="filled"
+          onClose={() => setAdded(null)}
+          action={
+            <Button color="inherit" size="small" onClick={() => { setAdded(null); dispatch(openCart()); }}>
+              Ver carrinho
+            </Button>
+          }
+        >
+          Adicionado ao carrinho: {added}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

@@ -2,16 +2,22 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
+import { loadSession } from './authSlice';
 import { hydrate, type CartItem } from './cartSlice';
 import { makeStore } from './store';
 
 const STORAGE_KEY = 'mercadinho:cart';
 
-/** Cria o store do Redux e mantém o carrinho salvo no navegador entre recarregamentos. */
+/**
+ * Cria o store do Redux, descobre quem está logado e mantém o carrinho
+ * salvo no navegador entre recarregamentos.
+ */
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [store] = useState(makeStore);
 
   useEffect(() => {
+    store.dispatch(loadSession());
+
     const saved = readSavedCart();
     if (saved.length > 0) store.dispatch(hydrate(saved));
 
