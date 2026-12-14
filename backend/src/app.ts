@@ -2,6 +2,7 @@ import express from 'express';
 import { env } from './config/env';
 import { sequelize } from './database/sequelize';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
+import { orderRoutes } from './routes/orderRoutes';
 import { productRoutes } from './routes/productRoutes';
 
 export function createApp() {
@@ -27,6 +28,7 @@ export function createApp() {
   });
 
   app.use('/api/products', productRoutes);
+  app.use('/api/orders', orderRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
