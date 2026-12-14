@@ -15,6 +15,7 @@ export interface UserDTO {
   avatarUrl: string | null;
   hasGoogle: boolean;
   address: SavedAddress | null;
+  role: 'cliente' | 'admin';
 }
 
 export function toUserDTO(user: User): UserDTO {
@@ -27,6 +28,7 @@ export function toUserDTO(user: User): UserDTO {
     avatarUrl: user.avatarUrl,
     hasGoogle: user.googleId !== null,
     address: user.address ?? null,
+    role: user.role,
   };
 }
 

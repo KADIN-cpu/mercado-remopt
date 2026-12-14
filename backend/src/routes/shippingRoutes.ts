@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { lookupCep } from '../services/geo/cepProvider';
 import { quoteShipping } from '../services/shippingService';
-import { SHIPPING_RULES } from '../services/shippingRules';
+import { getShippingRules } from '../services/shippingRules';
 import { parseCep, parseDeliveryInput } from '../validation/deliveryValidation';
 
 export const shippingRoutes = Router();
 
 // GET /api/shipping/rules → taxa fixa, por km, frete grátis e raio de entrega
-shippingRoutes.get('/rules', (_req, res) => {
-  res.json(SHIPPING_RULES);
+shippingRoutes.get('/rules', async (_req, res) => {
+  res.json(await getShippingRules());
 });
 
 // GET /api/shipping/cep/01310100 → rua, bairro, cidade e UF do CEP

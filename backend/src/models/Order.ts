@@ -20,6 +20,8 @@ export class Order extends Model<InferAttributes<Order>, InferCreationAttributes
   declare shippingCents: CreationOptional<number>;
   declare deliveryAddress: CreationOptional<string | null>;
   declare deliveryDistanceM: CreationOptional<number | null>;
+  /** Quando o admin confirmou que viu o pedido (nulo = pedido novo). */
+  declare acknowledgedAt: CreationOptional<Date | null>;
   /** Data da compra. */
   declare createdAt: CreationOptional<Date>;
 
@@ -34,6 +36,7 @@ Order.init(
     shippingCents: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     deliveryAddress: { type: DataTypes.TEXT, allowNull: true },
     deliveryDistanceM: { type: DataTypes.INTEGER, allowNull: true, field: 'delivery_distance_m' },
+    acknowledgedAt: { type: DataTypes.DATE, allowNull: true },
     createdAt: DataTypes.DATE,
   },
   // Compras não são editadas depois de criadas, então não há updated_at.

@@ -20,6 +20,7 @@ export interface SavedAddress {
 
 export const GENDERS = ['feminino', 'masculino', 'outro', 'nao_informar'] as const;
 export type Gender = (typeof GENDERS)[number];
+export type Role = 'cliente' | 'admin';
 
 export class User extends Model<InferAttributes<User>, InferCreationAttributes<User>> {
   declare id: CreationOptional<number>;
@@ -31,6 +32,8 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare googleId: string | null;
   declare avatarUrl: string | null;
   declare address: CreationOptional<SavedAddress | null>;
+  /** 'admin' acessa o painel de administração. */
+  declare role: CreationOptional<Role>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
 }
@@ -46,6 +49,7 @@ User.init(
     googleId: { type: DataTypes.STRING(64), allowNull: true },
     avatarUrl: { type: DataTypes.TEXT, allowNull: true },
     address: { type: DataTypes.JSONB, allowNull: true },
+    role: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'cliente' },
     createdAt: DataTypes.DATE,
     updatedAt: DataTypes.DATE,
   },

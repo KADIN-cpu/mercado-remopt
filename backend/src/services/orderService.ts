@@ -24,6 +24,8 @@ export interface OrderDTO {
   /** Itens + frete. */
   totalCents: number;
   delivery: { type: DeliveryType; address: string | null; distanceMeters: number | null };
+  /** Quando o admin confirmou o pedido (nulo = novo, aguardando). */
+  acknowledgedAt: Date | null;
   items: OrderItemDTO[];
 }
 
@@ -42,6 +44,7 @@ function toOrderDTO(order: Order, items: OrderItemDTO[]): OrderDTO {
     shippingCents: order.shippingCents,
     totalCents: order.totalCents,
     delivery: { type: order.deliveryType, address: order.deliveryAddress, distanceMeters: order.deliveryDistanceM },
+    acknowledgedAt: order.acknowledgedAt ?? null,
     items,
   };
 }
@@ -135,7 +138,7 @@ export async function createOrder(items: OrderItemInput[], delivery: DeliveryInp
     });
     const itemsSubtotalCents = lines.reduce((sum, line) => sum + line.subtotalCents, 0);
     // Frete grátis é decidido aqui, com o subtotal real do banco.
-    const shippingCents = quote ? shippingForOrder(quote.feeCents, itemsSubtotalCents) : 0;
+    const shippingCents = quote ? shippingForOrder(quote.feeCents, itemsSubtotalCents, quote.freeShippingFromCents) : 0;
 
     // 4. Registra a compra e os itens, com o preço unitário do momento.
     const order = await Order.create(

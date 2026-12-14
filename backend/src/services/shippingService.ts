@@ -5,7 +5,7 @@ import { lookupCep } from './geo/cepProvider';
 import { geocode } from './geo/geocoder';
 import { routeBetween } from './geo/router';
 import type { CepAddress, LatLng } from './geo/types';
-import { SHIPPING_RULES, deliveryFeeCents, etaMinutes, isDeliverable } from './shippingRules';
+import { deliveryFeeCents, etaMinutes, getShippingRules, isDeliverable } from './shippingRules';
 
 export interface DeliveryAddress extends CepAddress {
   number: string;
@@ -49,6 +49,7 @@ export async function quoteShipping(input: DeliveryInput): Promise<ShippingQuote
 
   const store = { name: env.store.name, address: env.store.address, location: { lat: env.store.lat, lng: env.store.lng } };
   const route = await routeBetween(store.location, location);
+  const rules = await getShippingRules();
 
   return {
     address,
@@ -56,11 +57,11 @@ export async function quoteShipping(input: DeliveryInput): Promise<ShippingQuote
     location,
     store,
     distanceMeters: route.distanceMeters,
-    etaMinutes: etaMinutes(route.durationSeconds),
-    deliverable: isDeliverable(route.distanceMeters),
-    feeCents: deliveryFeeCents(route.distanceMeters),
-    freeShippingFromCents: SHIPPING_RULES.freeShippingFromCents,
-    maxDistanceMeters: SHIPPING_RULES.maxDistanceMeters,
+    etaMinutes: etaMinutes(route.durationSeconds, rules),
+    deliverable: isDeliverable(route.distanceMeters, rules),
+    feeCents: deliveryFeeCents(route.distanceMeters, rules),
+    freeShippingFromCents: rules.freeShippingFromCents,
+    maxDistanceMeters: rules.maxDistanceMeters,
     source: route.source,
   };
 }
