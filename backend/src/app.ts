@@ -1,6 +1,7 @@
-import express, { type NextFunction, type Request, type Response } from 'express';
+import express from 'express';
 import { env } from './config/env';
 import { sequelize } from './database/sequelize';
+import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
 
 export function createApp() {
   const app = express();
@@ -24,15 +25,8 @@ export function createApp() {
     res.json({ status: 'ok' });
   });
 
-  app.use((_req, res) => {
-    res.status(404).json({ error: 'Rota não encontrada' });
-  });
-
-  // Express 5 encaminha para cá os erros lançados em handlers async.
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    console.error(err);
-    res.status(500).json({ error: 'Erro interno do servidor' });
-  });
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }
