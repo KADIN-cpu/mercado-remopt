@@ -8,7 +8,9 @@ Como extra, o site tem **contas de usuário**: cadastro (nome, sobrenome, gêner
 de perfil opcional), login com e-mail e senha, e login com o Google em um clique. Veja
 [Contas de usuário](#contas-de-usuário-extra). Também tem **frete por endereço**: o CEP preenche o
 endereço, o mapa mostra o local e o backend calcula distância, prazo e taxa de entrega. Veja
-[Frete e endereço](#frete-e-endereço-extra).
+[Frete e endereço](#frete-e-endereço-extra). E um **painel do administrador** em `/admin`, com
+dashboard, cadastro de produtos e preços, regras do frete e alerta sonoro de pedido novo. Veja
+[Painel do administrador](#painel-do-administrador-extra).
 
 | Camada | Tecnologia |
 |---|---|
@@ -56,6 +58,21 @@ Para entrar sem precisar se cadastrar, use a conta de teste em http://localhost:
 - **Não é uma conta real:** `example.com` é um domínio reservado para exemplos. É uma conta só para
   avaliação e não deve ser usada fora do ambiente local.
 
+### Conta de administrador
+
+Para acessar o painel em http://localhost:3000/admin (entre primeiro em http://localhost:3000/entrar):
+
+| Campo | Valor |
+|---|---|
+| E-mail | `admin@example.com` |
+| Senha | `Admin@Mercadinho2026` |
+
+- **Também é garantida em toda subida**, como a conta de teste.
+- **Não pode ser tomada:** se alguém se cadastrar pelo site com esse e-mail, na próxima subida a senha
+  volta a ser a documentada, então ninguém vira admin escolhendo a própria senha.
+- **Só para uso local.** Em produção, a senha do admin viria de uma variável de ambiente secreta, e
+  não do README.
+
 ## Como rodar os testes
 
 Os testes automatizados são do backend e também rodam pelo Docker:
@@ -68,7 +85,7 @@ docker compose run --rm --build backend-test
   principal não é tocado.
 - Como proteção, os testes se recusam a rodar se o nome do banco não terminar em `_test`, porque eles
   apagam os dados antes de cada caso.
-- São 51 testes, divididos em cinco arquivos:
+- São 57 testes, divididos em seis arquivos:
 
 | Arquivo | O que cobre |
 |---|---|
@@ -77,6 +94,7 @@ docker compose run --rm --build backend-test
 | `tests/history.test.ts` | Histórico em ordem, com itens, e o preço do momento da compra mantido mesmo se o produto mudar depois |
 | `tests/auth.test.ts` | Cadastro (com e sem foto, e-mail repetido, 6 casos de dado inválido), senha guardada só como hash, login, logout, sessão inválida, o login com Google (sem Client ID e com token falso) e a conta de teste (criada uma vez só e funcionando no login) |
 | `tests/shipping.test.ts` | Regras do frete (taxa, por km, frete grátis, área e prazo), cotação com endereço e mapa, CEP inválido ou inexistente, endereço fora do mapa, compra com entrega somando o frete, frete grátis a partir de R$ 150, retirada sem frete, recusa fora da área sem alterar nada e endereço salvo na conta |
+| `tests/admin.test.ts` | Acesso ao painel (401 sem login, 403 para cliente), conta admin que não pode ser tomada, dashboard com pedidos atrasados (mais de 5 min), confirmação de pedido, cadastro e edição de produtos com validação, e regras do frete salvas passando a valer na compra |
 
 Para rodar sem Docker, é preciso um Postgres acessível e
 `DATABASE_URL=postgres://usuario:senha@host:5432/algum_banco_test npm test` dentro de `backend/`.
@@ -376,6 +394,63 @@ API. Se o Google falhar, o cálculo volta sozinho para a estimativa.
   o endereço salvo depois, o histórico continua mostrando para onde aquela compra foi.
 - **Os testes não usam a internet.** O CEP e o mapa são substituídos por respostas fixas
   (`vi.mock`), e a distância usa a estimativa, que é previsível.
+- **As regras do frete ficam no banco** (tabela `shipping_settings`, editável no painel). Sem nada
+  salvo, valem as padrão da tabela acima.
+
+---
+
+## Painel do administrador (extra)
+
+Em http://localhost:3000/admin, logado com a [conta de administrador](#conta-de-administrador). Quem
+é admin vê um botão **Painel** no cabeçalho. Para os outros usuários, o painel mostra "acesso
+restrito", e a API responde `401` sem login e `403` para cliente.
+
+**Abas:**
+- **Visão geral (dashboard):**
+  - pedidos e faturamento de hoje (no horário de Brasília);
+  - pedidos aguardando confirmação e os que precisam de atenção;
+  - total de pedidos, faturamento total e ticket médio;
+  - produtos esgotados e lista de estoque baixo (até 5 unidades).
+- **Pedidos:** cada pedido novo mostra um cronômetro de **5 minutos** ("Confirme em 4:32") e o botão
+  **Confirmar pedido**. Passados os 5 minutos sem confirmação, o pedido fica vermelho com
+  **"Precisa de atenção · atrasado 1:29"**, toca um alerta sonoro, aparece um aviso no canto da tela
+  e um banner no dashboard. Ao confirmar, os avisos somem. Dá para filtrar entre "Aguardando" e
+  "Todos".
+- **Produtos:** cadastrar produto (nome, preço em reais, estoque) e editar nome, preço e estoque dos
+  existentes.
+- **Frete:** taxa fixa, valor por km, frete grátis a partir de, raio de entrega (km) e tempo de
+  separação, com um exemplo ao vivo ("entrega a 5 km custa R$ 12,50").
+
+**Pedido novo:** o painel consulta a API a cada 5 segundos. Quando aparece um pedido que não existia,
+**toca um sino** ("ding-dong") e surge uma notificação com **um sino balançando**: "Novo pedido
+chegou! Pedido Nº 0007 · R$ 66,25 · entrega", com o botão **Ver pedido**. O som não usa arquivo de
+áudio: é gerado no navegador com a Web Audio API.
+
+> O navegador só toca som depois de um clique na página. Por isso o painel tem o botão **Ativar som
+> dos pedidos**, que precisa ser clicado uma vez a cada vez que o painel é aberto.
+
+**Rotas** (todas exigem a sessão de um admin):
+
+| Método e caminho | Recebe | Devolve |
+|---|---|---|
+| `GET /api/admin/dashboard` | nada | `{ orders: { total, today, pending, overdue }, revenue: { totalCents, todayCents }, products: { total, outOfStock, lowStock }, ackDeadlineMinutes }` |
+| `GET /api/admin/orders` | nada | todos os pedidos, com `acknowledgedAt` (`null` = novo) |
+| `POST /api/admin/orders/:id/acknowledge` | nada | o pedido com `acknowledgedAt` preenchido. Confirmar de novo não muda a data. `404` se não existe |
+| `POST /api/admin/products` | `{ name, priceCents, stock }` | `201` com o produto. `400` para dados inválidos |
+| `PATCH /api/admin/products/:id` | `{ name?, priceCents?, stock? }` | o produto atualizado. `400` ou `404` |
+| `GET /api/admin/shipping-rules` | nada | as regras do frete |
+| `PUT /api/admin/shipping-rules` | `{ baseFeeCents, perKmCents, freeShippingFromCents, maxDistanceMeters, preparationMinutes }` | as regras salvas. `400` para negativos ou não inteiros |
+
+**Decisões:**
+- **Polling a cada 5 s em vez de WebSocket.** É simples, funciona atrás de qualquer proxy e é fácil
+  de explicar. Para muitas lojas e admins ao mesmo tempo, eu trocaria por Server-Sent Events.
+- **O cronômetro conta a partir da data do pedido no servidor**, não de quando o painel abriu. Por
+  isso um pedido que chegou com o painel fechado já aparece atrasado ao abrir.
+- **Os pedidos antigos foram marcados como confirmados na migração**, para não aparecerem todos como
+  atrasados no primeiro acesso ao painel.
+- **Preço digitado em reais é convertido para centavos sem ponto flutuante**
+  ([`money.ts`](frontend/src/lib/money.ts)): "6,49" vira 649 por manipulação de texto, não por
+  `6.49 * 100`.
 
 ---
 
