@@ -21,6 +21,11 @@ services:
       CORS_ORIGIN: http://localhost:3000
       # Opcional. Defina no arquivo .env (veja .env.example) para ativar o login com Google.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Opcional: distância real pelas ruas no cálculo do frete (Google Maps).
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      STORE_ADDRESS: ${STORE_ADDRESS:-Praça da Sé, Sé - São Paulo/SP}
+      STORE_LAT: ${STORE_LAT:--23.5503}
+      STORE_LNG: ${STORE_LNG:--46.634}
     ports:
       - "3001:3001"
     depends_on:
