@@ -2,6 +2,7 @@ import express from 'express';
 import { env } from './config/env';
 import { sequelize } from './database/sequelize';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
+import { productRoutes } from './routes/productRoutes';
 
 export function createApp() {
   const app = express();
@@ -24,6 +25,8 @@ export function createApp() {
     await sequelize.authenticate();
     res.json({ status: 'ok' });
   });
+
+  app.use('/api/products', productRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
