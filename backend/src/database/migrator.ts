@@ -27,10 +27,13 @@ export const migrator = new Umzug({
   logger: console,
 });
 
-// Seeds têm controle próprio, para rodarem uma única vez (e não repovoarem o banco a cada subida).
+// Seeds ficam numa lista separada das migrações, mas são registrados na mesma tabela
+// (schema_migrations): assim rodam uma única vez e não repovoam o banco a cada subida.
+// Obs.: o Umzug reaproveita o mesmo modelo interno ("SequelizeMeta") para as duas listas,
+// por isso a tabela é a mesma das migrações.
 export const seeder = new Umzug({
   migrations: [{ name: '001-products', ...seedProducts }],
   context,
-  storage: new SequelizeStorage({ sequelize, tableName: 'schema_seeds' }),
+  storage: new SequelizeStorage({ sequelize, tableName: 'schema_migrations' }),
   logger: console,
 });
