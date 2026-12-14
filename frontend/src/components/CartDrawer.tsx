@@ -1,6 +1,5 @@
 'use client';
 
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
 import Alert from '@mui/material/Alert';
@@ -10,24 +9,27 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ApiError, api, type Order } from '@/lib/api';
-import { formatCents, formatOrderNumber } from '@/lib/format';
+import { ApiError, api, type PaymentInput } from '@/lib/api';
+import { formatCents } from '@/lib/format';
 import { tokens } from '@/lib/theme';
 import { clearCart, removeItem, selectCartCount, selectCartItems, selectCartTotalCents, setQuantity } from '@/store/cartSlice';
 import { fetchProducts } from '@/store/productsSlice';
 import { useAppDispatch, useAppSelector } from '@/store/store';
 import { closeCart } from '@/store/uiSlice';
 import { DeliverySection } from './delivery/DeliverySection';
+import { PaymentSection, initialPaymentState, readPayment, type PaymentFormState } from './payment/PaymentSection';
+import { PixDialog } from './payment/PixDialog';
 import { Price } from './Price';
 import { ProductArt } from './ProductArt';
 
-type Feedback = { kind: 'success'; order: Order } | { kind: 'error'; message: string } | null;
+type Feedback = { kind: 'error'; message: string } | null;
 
 /** Carrinho lateral: itens, quantidades, subtotal e finalizar compra. */
 export function CartDrawer() {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const open = useAppSelector((state) => state.ui.cartOpen);
   const items = useAppSelector(selectCartItems);
   const count = useAppSelector(selectCartCount);
@@ -36,29 +38,36 @@ export function CartDrawer() {
   const delivery = useAppSelector((state) => state.delivery);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
+  const [payment, setPayment] = useState<PaymentFormState>(initialPaymentState);
+  /** Referência da cobrança Pix aberta (null = tela do Pix fechada). */
+  const [pixReference, setPixReference] = useState<string | null>(null);
 
   // Frete exibido (o valor cobrado é recalculado pelo backend na compra).
   const isDelivery = delivery.mode === 'entrega';
   const quote = isDelivery ? delivery.quote : null;
   const shippingCents = quote && totalCents < quote.freeShippingFromCents ? quote.feeCents : 0;
   const canCheckout = !isDelivery || Boolean(quote?.deliverable);
+  const grandTotalCents = totalCents + shippingCents;
 
-  const close = () => {
-    dispatch(closeCart());
-    if (feedback?.kind === 'success') setFeedback(null);
-  };
+  const close = () => dispatch(closeCart());
 
-  const checkout = async () => {
+  /** Envia o pedido. Em caso de sucesso, vai para a tela do pedido com a previsão de chegada. */
+  const submit = async (paymentInput: PaymentInput) => {
     setSubmitting(true);
     setFeedback(null);
     try {
       const order = await api.createOrder(
         items.map(({ productId, quantity }) => ({ productId, quantity })),
         isDelivery ? delivery.form : undefined,
+        paymentInput,
       );
       dispatch(clearCart());
-      setFeedback({ kind: 'success', order });
+      dispatch(closeCart());
+      setPixReference(null);
+      setPayment(initialPaymentState);
+      router.push(`/pedido/${order.id}`);
     } catch (err) {
+      setPixReference(null);
       setFeedback({ kind: 'error', message: err instanceof ApiError ? err.message : 'Não foi possível finalizar a compra.' });
     } finally {
       setSubmitting(false);
@@ -66,6 +75,28 @@ export function CartDrawer() {
       dispatch(fetchProducts());
     }
   };
+
+  const checkout = () => {
+    const result = readPayment(payment, grandTotalCents);
+    if ('error' in result) {
+      setFeedback({ kind: 'error', message: result.error });
+      return;
+    }
+    // Pix: primeiro mostra o QR Code; o pedido só é enviado quando o "pagamento" é confirmado.
+    if (result.input.method === 'pix') {
+      setFeedback(null);
+      setPixReference(Math.random().toString(36).slice(2, 10).toUpperCase());
+      return;
+    }
+    void submit(result.input);
+  };
+
+  const payLabel =
+    payment.method === 'pix'
+      ? 'Pagar com Pix'
+      : payment.method === 'credito' || payment.method === 'debito'
+        ? `Pagar ${formatCents(grandTotalCents)}`
+        : 'Finalizar pedido';
 
   return (
     <Drawer anchor="right" open={open} onClose={close} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 420 } } } }}>
@@ -80,38 +111,7 @@ export function CartDrawer() {
         </Box>
 
         <Box sx={{ flex: 1, overflowY: 'auto', px: 2.5, py: 2 }}>
-          {feedback?.kind === 'success' && (
-            <Box sx={{ textAlign: 'center', py: 4 }}>
-              <CheckCircleIcon sx={{ fontSize: 56, color: tokens.accent }} />
-              <Typography variant="h2" sx={{ mt: 1 }}>
-                Compra confirmada!
-              </Typography>
-              <Typography color="text.secondary" sx={{ mt: 1 }}>
-                Pedido {formatOrderNumber(feedback.order.id)} · total de {formatCents(feedback.order.totalCents)}
-              </Typography>
-              <Typography color="text.secondary" sx={{ mt: 0.5, fontSize: '0.85rem' }}>
-                {feedback.order.delivery.type === 'entrega'
-                  ? `Entrega em ${feedback.order.delivery.address}`
-                  : 'Retirada na loja (Praça da Sé, São Paulo)'}
-              </Typography>
-              <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', mt: 3, flexWrap: 'wrap' }}>
-                <Button variant="outlined" component={Link} href="/historico" onClick={close}>
-                  Ver histórico
-                </Button>
-                <Button variant="contained" onClick={close}>
-                  Continuar comprando
-                </Button>
-              </Box>
-            </Box>
-          )}
-
-          {feedback?.kind === 'error' && (
-            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setFeedback(null)}>
-              {feedback.message}
-            </Alert>
-          )}
-
-          {items.length === 0 && feedback?.kind !== 'success' && (
+          {items.length === 0 && (
             <Box sx={{ textAlign: 'center', py: 6 }}>
               <Typography variant="h3">Seu carrinho está vazio</Typography>
               <Typography color="text.secondary" sx={{ mt: 1 }}>
@@ -167,10 +167,19 @@ export function CartDrawer() {
           ))}
 
           {items.length > 0 && <DeliverySection itemsSubtotalCents={totalCents} />}
+          {items.length > 0 && (
+            <PaymentSection value={payment} onChange={setPayment} totalCents={grandTotalCents} deliveryMode={delivery.mode} />
+          )}
         </Box>
 
         {items.length > 0 && (
           <Box sx={{ borderTop: `1px solid ${tokens.line}`, px: 2.5, py: 2, bgcolor: tokens.imageBg }}>
+            {/* Erro perto do botão de pagar, onde a pessoa está olhando. */}
+            {feedback?.kind === 'error' && (
+              <Alert severity="error" sx={{ mb: 1.5 }} onClose={() => setFeedback(null)}>
+                {feedback.message}
+              </Alert>
+            )}
             <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
               <Typography sx={{ fontSize: 'inherit' }}>
                 Itens ({count}):
@@ -185,12 +194,12 @@ export function CartDrawer() {
             </Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1, pt: 1, borderTop: `1px solid ${tokens.line}` }}>
               <Typography sx={{ fontWeight: 700 }}>Total:</Typography>
-              <Price cents={totalCents + shippingCents} size="small" />
+              <Price cents={grandTotalCents} size="small" />
             </Box>
             <Button variant="contained" size="large" fullWidth onClick={checkout} disabled={submitting || !canCheckout} sx={{ mt: 1.5, py: 1.2 }}
               startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : undefined}
             >
-              {submitting ? 'Finalizando…' : !canCheckout ? (quote ? 'Endereço fora da área de entrega' : 'Calcule o frete para continuar') : 'Finalizar compra'}
+              {submitting ? 'Finalizando…' : !canCheckout ? (quote ? 'Endereço fora da área de entrega' : 'Calcule o frete para continuar') : payLabel}
             </Button>
             <Typography sx={{ mt: 1, fontSize: '0.75rem', color: 'text.secondary', textAlign: 'center' }}>
               {user ? `Comprando como ${user.firstName}. ` : ''}Preço e estoque são conferidos de novo na hora da compra.
@@ -198,6 +207,15 @@ export function CartDrawer() {
           </Box>
         )}
       </Box>
+
+      <PixDialog
+        open={pixReference !== null}
+        reference={pixReference ?? ''}
+        totalCents={grandTotalCents}
+        submitting={submitting}
+        onConfirm={() => submit({ method: 'pix' })}
+        onClose={() => setPixReference(null)}
+      />
     </Drawer>
   );
 }

@@ -28,6 +28,17 @@ export interface Order {
   delivery: { type: DeliveryType; address: string | null; distanceMeters: number | null };
   /** Quando o admin confirmou o pedido (nulo = novo, aguardando). */
   acknowledgedAt: string | null;
+  /** Nulo nos pedidos feitos antes de existir pagamento. */
+  payment: {
+    method: PaymentMethod;
+    status: 'pago' | 'na_entrega' | null;
+    cardBrand: string | null;
+    cardLast4: string | null;
+    cashGivenCents: number | null;
+    changeCents: number | null;
+  } | null;
+  /** Previsão de chegada (entrega) ou de ficar pronto (retirada). */
+  estimatedReadyAt: string | null;
   items: OrderItem[];
 }
 
@@ -67,6 +78,14 @@ export interface ShippingQuote {
   freeShippingFromCents: number;
   maxDistanceMeters: number;
   source: 'google' | 'estimate';
+}
+
+export type PaymentMethod = 'pix' | 'credito' | 'debito' | 'entrega_credito' | 'entrega_debito' | 'entrega_dinheiro';
+
+export interface PaymentInput {
+  method: PaymentMethod;
+  card?: { number: string; holder: string; expiry: string; cvv: string };
+  cashGivenCents?: number;
 }
 
 export interface OrderItemInput {
@@ -161,7 +180,10 @@ export const api = {
   listOrders: () => request<Order[]>('/orders'),
   // Só ids e quantidades: preço e total são calculados pelo backend.
   // Sem "delivery" é retirada na loja. O frete é recalculado pelo backend.
-  createOrder: (items: OrderItemInput[], delivery?: DeliveryInput) => post<Order>('/orders', { items, delivery }),
+  createOrder: (items: OrderItemInput[], delivery?: DeliveryInput, payment?: PaymentInput) =>
+    post<Order>('/orders', { items, delivery, payment }),
+  getOrder: (id: number) => request<Order>(`/orders/${id}`),
+  shippingRules: () => request<ShippingRules>('/shipping/rules'),
 
   lookupCep: (cep: string) => request<CepAddress>(`/shipping/cep/${cep}`),
   quoteShipping: (input: DeliveryInput) => post<ShippingQuote>('/shipping/quote', input),

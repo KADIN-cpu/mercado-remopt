@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ApiError, api, type Order } from '@/lib/api';
 import { formatCents, formatDateTime, formatOrderNumber } from '@/lib/format';
+import { paymentLine } from '@/lib/payment';
 import { tokens } from '@/lib/theme';
 import { ProductArt } from './ProductArt';
 
@@ -113,6 +114,7 @@ export function OrderHistory() {
               <Typography sx={{ fontSize: 'inherit' }}>
                 Itens {formatCents(order.itemsSubtotalCents)} + frete{' '}
                 {order.shippingCents === 0 ? 'grátis' : formatCents(order.shippingCents)}
+                {paymentLine(order) && ` · ${paymentLine(order)}`}
               </Typography>
             </Box>
           </Box>

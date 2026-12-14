@@ -11,6 +11,7 @@ import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import type { Order } from '@/lib/api';
 import { formatCents, formatDateTime, formatOrderNumber } from '@/lib/format';
+import { paymentLine } from '@/lib/payment';
 import { tokens } from '@/lib/theme';
 import { isOverdue, msUntilDeadline } from './useOrderWatcher';
 
@@ -105,6 +106,11 @@ export function OrdersTab({
                 <Typography sx={{ fontSize: '0.85rem', color: 'text.secondary', mt: 0.25 }}>
                   {order.delivery.type === 'entrega' ? `Entrega: ${order.delivery.address}` : 'Retirada na loja'}
                 </Typography>
+                {paymentLine(order) && (
+                  <Typography sx={{ fontSize: '0.85rem', mt: 0.25, fontWeight: order.payment?.status === 'na_entrega' ? 600 : 400 }}>
+                    Pagamento: {paymentLine(order)}
+                  </Typography>
+                )}
               </Box>
 
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, justifyContent: { md: 'flex-end' }, flexWrap: 'wrap' }}>
