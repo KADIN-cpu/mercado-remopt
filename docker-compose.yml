@@ -25,6 +25,16 @@ services:
       db:
         condition: service_healthy
 
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3001/api
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
   # Só roda sob demanda: docker compose run --rm backend-test
   # Usa um banco separado (mercado_test), criado automaticamente pelos testes.
   backend-test:
