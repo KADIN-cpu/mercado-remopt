@@ -23,7 +23,7 @@ docker compose up --build
 ```
 
 O comando sobe o banco, o backend e o frontend. Na subida, o backend cria as tabelas e popula o banco
-com 12 produtos de exemplo, todos com estoques diferentes e 2 deles esgotados.
+com 12 produtos de exemplo, cada um com um estoque diferente e 1 deles esgotado (Açúcar refinado).
 
 | O quê | Endereço |
 |---|---|
