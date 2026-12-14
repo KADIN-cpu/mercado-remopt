@@ -228,15 +228,35 @@ etiquetas tipográficas (iniciais e embalagem), sem fotos.
 
 ---
 
+## Versão com extras (branch separada)
+
+A entrega é esta branch, `main`, que cobre o que o teste pede. Depois, fiz uma versão maior na branch
+[`feature/loja-e-login`](../../tree/feature/loja-e-login), mantida separada para não misturar com a
+entrega:
+
+- visual de loja online e contas de usuário (cadastro, login e login com Google opcional), com o
+  e-mail criptografado no banco e a senha com hash;
+- painel do administrador: cadastro e edição de produtos, regras de frete, dashboard e aviso sonoro de
+  pedido novo;
+- frete calculado pelo CEP (ViaCEP + mapa) e pagamentos simulados (Pix, cartão e pagamento na entrega,
+  com cálculo de troco no backend);
+- tela do pedido com a previsão de chegada.
+
+Ela sobe com o mesmo `docker compose up --build`, e o README dela tem as contas de teste. São 70 testes
+no backend.
+
+---
+
 ## O que ficou faltando / o que faria com mais tempo
 
 - **Paginação** na lista de produtos e no histórico. Hoje as duas rotas devolvem tudo.
-- **Tela de administração** para cadastrar e editar produtos.
+- **Tela de administração** para cadastrar e editar produtos (existe na branch de extras).
 - **Testes no frontend**, principalmente do `cartSlice` (limite de estoque, sincronização) e do fluxo
   de finalizar compra.
 - **Proteção contra compra duplicada**, com uma chave de idempotência no `POST /api/orders`. Hoje o
   botão fica desativado durante o envio, mas um retry de rede poderia gerar duas compras.
-- **Usuários e autenticação**, para que cada pessoa veja só o próprio histórico.
+- **Usuários e autenticação**, para que cada pessoa veja só o próprio histórico (a branch de extras
+  já tem contas; falta ligar o histórico a cada conta).
 - Imagem de produção do backend sem devDependencies, logs estruturados e uma biblioteca de validação
   (como Zod) se a API crescer.
 - O `npm audit` aponta um aviso moderado no pacote `uuid`, que vem como dependência do Sequelize 6. A
