@@ -12,6 +12,8 @@ export const tokens = {
   ink: '#18201C',
   muted: '#5A645E',
   line: '#D8DEDA',
+  /** Borda dos campos: 3,3:1 ou mais em todos os fundos (WCAG pede 3:1 para identificar o campo). */
+  fieldBorder: '#7D8781',
   accent: '#17803D',
   accentDark: '#11662F',
   warning: '#A85A06',
@@ -45,6 +47,7 @@ export const theme = createTheme({
     button: { textTransform: 'none', fontWeight: 600 },
   },
   components: {
+    MuiOutlinedInput: { styleOverrides: { notchedOutline: { borderColor: tokens.fieldBorder } } },
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: { root: { borderRadius: 999 } },

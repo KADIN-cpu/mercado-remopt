@@ -18,6 +18,16 @@ import { useAppDispatch, useAppSelector } from '@/store/store';
 import { openCart } from '@/store/uiSlice';
 import { ProductCard } from './ProductCard';
 
+/** Esconde da tela, mas mantém para leitores de tela. */
+const visuallyHidden = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+} as const;
+
 type Sort = 'name' | 'price-asc' | 'price-desc';
 
 // Busca sem diferenciar acentos e maiúsculas: "acucar" encontra "Açúcar".
@@ -51,6 +61,10 @@ export function ProductsPage() {
 
   return (
     <Box sx={{ maxWidth: 1280, mx: 'auto', px: { xs: 2, md: 3 }, py: { xs: 2.5, md: 4 } }}>
+      {/* Título da página para leitores de tela (o layout de loja não mostra um título visível). */}
+      <Typography variant="h1" sx={visuallyHidden}>
+        Produtos do Mercadinho
+      </Typography>
       <Box
         sx={{
           bgcolor: 'background.paper',

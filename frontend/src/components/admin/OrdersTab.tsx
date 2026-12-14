@@ -66,7 +66,7 @@ export function OrdersTab({
       {visible.length === 0 && (
         <Box sx={{ bgcolor: 'background.paper', border: `1px solid ${tokens.line}`, borderRadius: 2, p: 4, textAlign: 'center' }}>
           <CheckCircleOutlinedIcon sx={{ fontSize: 40, color: tokens.accent }} />
-          <Typography variant="h3" sx={{ mt: 1 }}>
+          <Typography variant="h3" component="h2" sx={{ mt: 1 }}>
             {filter === 'pending' ? 'Nenhum pedido aguardando' : 'Nenhum pedido ainda'}
           </Typography>
           <Typography color="text.secondary">Quando chegar um pedido, o sino toca e ele aparece aqui.</Typography>

@@ -64,7 +64,7 @@ export function ProductCard({ product, onAdded }: { product: Product; onAdded: (
 
       <Typography
         variant="h3"
-        component="h3"
+        component="h2"
         sx={{ minHeight: '2.7em', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
       >
         {product.name}

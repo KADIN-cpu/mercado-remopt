@@ -100,7 +100,7 @@ export function ProductsTab() {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box component="form" onSubmit={create} sx={{ bgcolor: 'background.paper', border: `1px solid ${tokens.line}`, borderRadius: 2, p: 2 }}>
-        <Typography variant="h3" sx={{ mb: 1.5 }}>
+        <Typography variant="h3" component="h2" sx={{ mb: 1.5 }}>
           Novo produto
         </Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1fr auto' }, gap: 1.5, alignItems: 'start' }}>
@@ -120,7 +120,7 @@ export function ProductsTab() {
       )}
 
       <Box sx={{ bgcolor: 'background.paper', border: `1px solid ${tokens.line}`, borderRadius: 2, p: 2 }}>
-        <Typography variant="h3" sx={{ mb: 1.5 }}>
+        <Typography variant="h3" component="h2" sx={{ mb: 1.5 }}>
           Produtos ({products?.length ?? '…'})
         </Typography>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
