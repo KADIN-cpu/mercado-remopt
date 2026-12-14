@@ -5,6 +5,7 @@ import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
 import { authRoutes } from './routes/authRoutes';
 import { orderRoutes } from './routes/orderRoutes';
 import { productRoutes } from './routes/productRoutes';
+import { shippingRoutes } from './routes/shippingRoutes';
 
 export function createApp() {
   const app = express();
@@ -36,6 +37,7 @@ export function createApp() {
   app.use('/api/products', productRoutes);
   app.use('/api/orders', orderRoutes);
   app.use('/api/auth', authRoutes);
+  app.use('/api/shipping', shippingRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

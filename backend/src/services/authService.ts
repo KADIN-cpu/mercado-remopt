@@ -2,6 +2,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { env } from '../config/env';
 import { AppError, conflict } from '../errors/AppError';
 import { User } from '../models';
+import type { SavedAddress } from '../models/User';
 import type { LoginInput, RegisterInput } from '../validation/authValidation';
 import { hashPassword, verifyPassword } from './passwordService';
 
@@ -13,6 +14,7 @@ export interface UserDTO {
   email: string;
   avatarUrl: string | null;
   hasGoogle: boolean;
+  address: SavedAddress | null;
 }
 
 export function toUserDTO(user: User): UserDTO {
@@ -24,6 +26,7 @@ export function toUserDTO(user: User): UserDTO {
     email: user.email,
     avatarUrl: user.avatarUrl,
     hasGoogle: user.googleId !== null,
+    address: user.address ?? null,
   };
 }
 

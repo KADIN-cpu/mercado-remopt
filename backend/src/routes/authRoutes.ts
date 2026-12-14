@@ -2,8 +2,10 @@ import { Router } from 'express';
 import { env } from '../config/env';
 import { AppError } from '../errors/AppError';
 import { login, loginWithGoogle, register, toUserDTO } from '../services/authService';
+import { lookupCep } from '../services/geo/cepProvider';
 import { endSession, getSessionUser, startSession } from '../services/sessionService';
 import { parseGoogleInput, parseLoginInput, parseRegisterInput } from '../validation/authValidation';
+import { parseDeliveryInput } from '../validation/deliveryValidation';
 
 export const authRoutes = Router();
 
@@ -37,6 +39,18 @@ authRoutes.post('/google', async (req, res) => {
 authRoutes.get('/me', async (req, res) => {
   const user = await getSessionUser(req);
   if (!user) throw new AppError(401, 'Você não está logado', 'NOT_AUTHENTICATED');
+  res.json(toUserDTO(user));
+});
+
+// PUT /api/auth/address { cep, number, complement? } → salva o endereço de entrega na conta
+authRoutes.put('/address', async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) throw new AppError(401, 'Entre na sua conta para salvar um endereço', 'NOT_AUTHENTICATED');
+
+  const input = parseDeliveryInput(req.body);
+  const found = await lookupCep(input.cep);
+  user.address = { ...found, number: input.number, complement: input.complement };
+  await user.save();
   res.json(toUserDTO(user));
 });
 

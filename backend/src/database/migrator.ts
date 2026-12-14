@@ -5,6 +5,7 @@ import * as createOrders from './migrations/002-create-orders';
 import * as createOrderItems from './migrations/003-create-order-items';
 import * as createUsers from './migrations/004-create-users';
 import * as createSessions from './migrations/005-create-sessions';
+import * as addDelivery from './migrations/006-add-delivery';
 import * as seedProducts from './seeders/001-products';
 
 const context = sequelize.getQueryInterface();
@@ -17,6 +18,7 @@ export const migrator = new Umzug({
     { name: '003-create-order-items', ...createOrderItems },
     { name: '004-create-users', ...createUsers },
     { name: '005-create-sessions', ...createSessions },
+    { name: '006-add-delivery', ...addDelivery },
   ],
   context,
   storage: new SequelizeStorage({ sequelize, tableName: 'schema_migrations' }),

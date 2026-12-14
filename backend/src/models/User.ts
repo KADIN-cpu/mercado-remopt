@@ -7,6 +7,17 @@ import {
 } from 'sequelize';
 import { sequelize } from '../database/sequelize';
 
+/** Endereço salvo na conta (o CEP vai só com dígitos). */
+export interface SavedAddress {
+  cep: string;
+  street: string;
+  number: string;
+  complement: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+}
+
 export const GENDERS = ['feminino', 'masculino', 'outro', 'nao_informar'] as const;
 export type Gender = (typeof GENDERS)[number];
 
@@ -19,6 +30,7 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare passwordHash: string | null;
   declare googleId: string | null;
   declare avatarUrl: string | null;
+  declare address: CreationOptional<SavedAddress | null>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
 }
@@ -33,6 +45,7 @@ User.init(
     passwordHash: { type: DataTypes.STRING(200), allowNull: true },
     googleId: { type: DataTypes.STRING(64), allowNull: true },
     avatarUrl: { type: DataTypes.TEXT, allowNull: true },
+    address: { type: DataTypes.JSONB, allowNull: true },
     createdAt: DataTypes.DATE,
     updatedAt: DataTypes.DATE,
   },
