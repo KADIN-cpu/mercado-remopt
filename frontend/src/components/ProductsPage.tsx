@@ -21,8 +21,9 @@ import { ProductCard } from './ProductCard';
 /** Esconde da tela, mas mantém para leitores de tela. */
 const visuallyHidden = {
   position: 'absolute',
-  width: 1,
-  height: 1,
+  // Em px de propósito: no sx do MUI, width: 1 significa 100%.
+  width: '1px',
+  height: '1px',
   overflow: 'hidden',
   clip: 'rect(0 0 0 0)',
   whiteSpace: 'nowrap',
