@@ -18,10 +18,19 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
 
+  if (hasType(err, 'entity.too.large')) {
+    res.status(413).json({ error: 'Requisição grande demais', code: 'PAYLOAD_TOO_LARGE' });
+    return;
+  }
+
   console.error(err);
   res.status(500).json({ error: 'Erro interno do servidor', code: 'INTERNAL_ERROR' });
 }
 
+function hasType(err: unknown, type: string): boolean {
+  return typeof err === 'object' && err !== null && 'type' in err && err.type === type;
+}
+
 function isBodyParseError(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && 'type' in err && err.type === 'entity.parse.failed';
+  return hasType(err, 'entity.parse.failed');
 }

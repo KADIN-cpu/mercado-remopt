@@ -1,0 +1,40 @@
+import {
+  DataTypes,
+  Model,
+  type CreationOptional,
+  type InferAttributes,
+  type InferCreationAttributes,
+} from 'sequelize';
+import { sequelize } from '../database/sequelize';
+
+export const GENDERS = ['feminino', 'masculino', 'outro', 'nao_informar'] as const;
+export type Gender = (typeof GENDERS)[number];
+
+export class User extends Model<InferAttributes<User>, InferCreationAttributes<User>> {
+  declare id: CreationOptional<number>;
+  declare firstName: string;
+  declare lastName: string;
+  declare gender: Gender | null;
+  declare email: string;
+  declare passwordHash: string | null;
+  declare googleId: string | null;
+  declare avatarUrl: string | null;
+  declare createdAt: CreationOptional<Date>;
+  declare updatedAt: CreationOptional<Date>;
+}
+
+User.init(
+  {
+    id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+    firstName: { type: DataTypes.STRING(60), allowNull: false },
+    lastName: { type: DataTypes.STRING(60), allowNull: false },
+    gender: { type: DataTypes.STRING(20), allowNull: true },
+    email: { type: DataTypes.STRING(254), allowNull: false },
+    passwordHash: { type: DataTypes.STRING(200), allowNull: true },
+    googleId: { type: DataTypes.STRING(64), allowNull: true },
+    avatarUrl: { type: DataTypes.TEXT, allowNull: true },
+    createdAt: DataTypes.DATE,
+    updatedAt: DataTypes.DATE,
+  },
+  { sequelize, tableName: 'users', underscored: true },
+);
