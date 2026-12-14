@@ -6,7 +6,9 @@ produto diminui. Se faltar estoque de algum item, nada é registrado.
 
 Como extra, o site tem **contas de usuário**: cadastro (nome, sobrenome, gênero, e-mail, senha e foto
 de perfil opcional), login com e-mail e senha, e login com o Google em um clique. Veja
-[Contas de usuário](#contas-de-usuário-extra).
+[Contas de usuário](#contas-de-usuário-extra). Também tem **frete por endereço**: o CEP preenche o
+endereço, o mapa mostra o local e o backend calcula distância, prazo e taxa de entrega. Veja
+[Frete e endereço](#frete-e-endereço-extra).
 
 | Camada | Tecnologia |
 |---|---|
@@ -66,7 +68,7 @@ docker compose run --rm --build backend-test
   principal não é tocado.
 - Como proteção, os testes se recusam a rodar se o nome do banco não terminar em `_test`, porque eles
   apagam os dados antes de cada caso.
-- São 41 testes, divididos em quatro arquivos:
+- São 51 testes, divididos em cinco arquivos:
 
 | Arquivo | O que cobre |
 |---|---|
@@ -74,6 +76,7 @@ docker compose run --rm --build backend-test
 | `tests/products.test.ts` | Listagem em ordem alfabética e busca por nome |
 | `tests/history.test.ts` | Histórico em ordem, com itens, e o preço do momento da compra mantido mesmo se o produto mudar depois |
 | `tests/auth.test.ts` | Cadastro (com e sem foto, e-mail repetido, 6 casos de dado inválido), senha guardada só como hash, login, logout, sessão inválida, o login com Google (sem Client ID e com token falso) e a conta de teste (criada uma vez só e funcionando no login) |
+| `tests/shipping.test.ts` | Regras do frete (taxa, por km, frete grátis, área e prazo), cotação com endereço e mapa, CEP inválido ou inexistente, endereço fora do mapa, compra com entrega somando o frete, frete grátis a partir de R$ 150, retirada sem frete, recusa fora da área sem alterar nada e endereço salvo na conta |
 
 Para rodar sem Docker, é preciso um Postgres acessível e
 `DATABASE_URL=postgres://usuario:senha@host:5432/algum_banco_test npm test` dentro de `backend/`.
@@ -308,6 +311,71 @@ explicação.
   com a opção "Prefiro não informar".
 - **As compras continuam sem dono.** Por enquanto, a conta só identifica quem está navegando; ligar
   cada compra ao usuário é o próximo passo natural.
+
+---
+
+## Frete e endereço (extra)
+
+Também não é pedido no enunciado. No carrinho, a pessoa escolhe **Entregar** ou **Retirar na loja**.
+
+**Na entrega:**
+1. A pessoa digita o **CEP**, e a rua, o bairro e a cidade aparecem sozinhos.
+2. Informa o número e, se quiser, o complemento, e clica em **Calcular frete**.
+3. Aparecem o endereço completo, um **mapa com o pino** do local, a distância até a loja, o prazo
+   estimado e o valor do frete. O total do carrinho passa a ser itens + frete.
+4. Quem está logado pode marcar "Salvar como meu endereço": da próxima vez ele já vem preenchido.
+5. Na compra, o endereço, a distância e o frete ficam guardados no pedido e aparecem no histórico.
+
+**Regras do frete** (em [`shippingRules.ts`](backend/src/services/shippingRules.ts)):
+
+| Regra | Valor |
+|---|---|
+| Taxa fixa | R$ 5,00 |
+| Por km rodado | R$ 1,50 |
+| Frete grátis | compras a partir de R$ 150,00 |
+| Área de entrega | até 20 km da loja |
+| Prazo | 20 min de separação + tempo do trajeto, arredondado de 5 em 5 min |
+
+A loja fica, por padrão, na Praça da Sé (São Paulo). Dá para mudar com `STORE_LAT`, `STORE_LNG` e
+`STORE_ADDRESS` no `.env`.
+
+**De onde vêm os dados:**
+
+| Etapa | Sem chave do Google (padrão) | Com `GOOGLE_MAPS_API_KEY` |
+|---|---|---|
+| CEP → endereço | ViaCEP (gratuito) | ViaCEP |
+| Endereço → coordenadas | Nominatim / OpenStreetMap (gratuito) | Geocoding API do Google |
+| Distância e tempo | Linha reta × 1,35, a 25 km/h | Routes API do Google (rota real pelas ruas) |
+| Mapa na tela | OpenStreetMap | OpenStreetMap |
+
+Para usar o Google Maps, crie uma chave no mesmo projeto do Google Cloud, ative a **Geocoding API**
+e a **Routes API** e coloque `GOOGLE_MAPS_API_KEY=...` no `.env`. O Google exige uma conta de
+faturamento no projeto. Para um projeto de teste, o uso fica dentro da cota gratuita mensal de cada
+API. Se o Google falhar, o cálculo volta sozinho para a estimativa.
+
+**Rotas:**
+
+| Método e caminho | Recebe | Devolve |
+|---|---|---|
+| `GET /api/shipping/cep/:cep` | CEP com ou sem hífen | `200 { cep, street, neighborhood, city, state }`. `400` para CEP inválido, `404` para inexistente |
+| `POST /api/shipping/quote` | `{ cep, number, complement? }` | `200` com `formattedAddress`, `location`, `store`, `distanceMeters`, `etaMinutes`, `deliverable`, `feeCents`, `freeShippingFromCents` e `source`. `422 ADDRESS_NOT_FOUND` se o endereço não aparece no mapa |
+| `GET /api/shipping/rules` | nada | as regras da tabela acima |
+| `PUT /api/auth/address` | `{ cep, number, complement? }` (logado) | `200` com o usuário e o `address` salvo. `401` sem login |
+| `POST /api/orders` | agora aceita também `delivery: { cep, number, complement? }` | o pedido ganha `itemsSubtotalCents`, `shippingCents` e `delivery { type, address, distanceMeters }`. `422 OUT_OF_DELIVERY_AREA` se passar de 20 km |
+
+**Decisões:**
+- **O frete é recalculado no backend na hora da compra.** O valor mostrado no carrinho é só uma
+  prévia; o pedido usa o cálculo do servidor e o subtotal real do banco (inclusive para decidir o
+  frete grátis).
+- **O cálculo do frete acontece fora da transação.** Ele consulta serviços externos, então é feito
+  antes de travar o estoque: as linhas de produto nunca ficam travadas esperando a internet. Se o
+  endereço estiver fora da área, a compra é recusada sem mexer em nada.
+- **Sem endereço, é retirada na loja** (frete 0). Assim as compras que não mandam `delivery`
+  continuam funcionando igual.
+- **O endereço em texto é guardado no pedido**, como o nome e o preço dos produtos: se a pessoa mudar
+  o endereço salvo depois, o histórico continua mostrando para onde aquela compra foi.
+- **Os testes não usam a internet.** O CEP e o mapa são substituídos por respostas fixas
+  (`vi.mock`), e a distância usa a estimativa, que é previsível.
 
 ---
 
