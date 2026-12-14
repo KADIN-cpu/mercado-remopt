@@ -21,6 +21,8 @@ services:
       CORS_ORIGIN: http://localhost:3000
       # Opcional. Defina no arquivo .env (veja .env.example) para ativar o login com Google.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      # Chave para criptografar os e-mails no banco. Vazia = chave de desenvolvimento (só para uso local).
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
       # Opcional: distância real pelas ruas no cálculo do frete (Google Maps).
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
       STORE_ADDRESS: ${STORE_ADDRESS:-Praça da Sé, Sé - São Paulo/SP}

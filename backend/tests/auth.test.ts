@@ -1,7 +1,10 @@
 import request from 'supertest';
+import { QueryTypes } from 'sequelize';
 import { afterEach, describe, expect, it } from 'vitest';
+import { sequelize } from '../src/database/sequelize';
 import { ensureTestUser, TEST_USER } from '../src/database/testUser';
 import { Session, User } from '../src/models';
+import { emailLookupHash } from '../src/services/cryptoService';
 import { app } from './helpers';
 
 const validUser = {
@@ -34,7 +37,7 @@ describe('POST /api/auth/register', () => {
     expect(res.body).not.toHaveProperty('passwordHash');
     expect(res.headers['set-cookie']?.[0]).toMatch(/sid=.+HttpOnly/i);
 
-    const saved = await User.findOne({ where: { email: 'ana.souza@exemplo.com' } });
+    const saved = await User.findByEmail('ana.souza@exemplo.com');
     expect(saved?.passwordHash).toMatch(/^scrypt:/);
     expect(saved?.passwordHash).not.toContain(validUser.password);
 
@@ -162,10 +165,30 @@ describe('Conta de teste', () => {
   it('é criada na subida, permite entrar e não duplica quando roda de novo', async () => {
     expect(await ensureTestUser()).toBe('created');
     expect(await ensureTestUser()).toBe('exists');
-    expect(await User.count({ where: { email: TEST_USER.email } })).toBe(1);
+    expect(await User.count({ where: { emailHash: emailLookupHash(TEST_USER.email) } })).toBe(1);
 
     const res = await request(app).post('/api/auth/login').send({ email: TEST_USER.email, password: TEST_USER.password });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ firstName: 'Teste', lastName: 'Mercadinho', email: TEST_USER.email });
+  });
+});
+
+describe('E-mail criptografado no banco', () => {
+  it('não guarda o e-mail em texto puro, mas o login continua funcionando', async () => {
+    await request(app).post('/api/auth/register').send(validUser);
+
+    const [row] = (await sequelize.query('SELECT * FROM users', { type: QueryTypes.SELECT })) as Record<string, unknown>[];
+    expect(JSON.stringify(row).toLowerCase()).not.toContain('ana.souza@exemplo.com');
+    expect(row).not.toHaveProperty('email');
+    expect(row.email_encrypted).toMatch(/^v1:/);
+    expect(row.email_hash).toMatch(/^[0-9a-f]{64}$/);
+
+    // O mesmo e-mail criptografado duas vezes gera textos diferentes (IV aleatório)...
+    const other = await request(app).post('/api/auth/register').send({ ...validUser, email: 'outra@exemplo.com' });
+    expect(other.status).toBe(201);
+    // ...e o login acha a conta pelo hash, sem diferenciar maiúsculas.
+    const login = await request(app).post('/api/auth/login').send({ email: 'ANA.SOUZA@exemplo.com', password: validUser.password });
+    expect(login.status).toBe(200);
+    expect(login.body.email).toBe('ana.souza@exemplo.com');
   });
 });

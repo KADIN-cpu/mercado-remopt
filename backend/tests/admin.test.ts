@@ -49,7 +49,7 @@ describe('Acesso ao painel', () => {
 
     const intruder = await request(app).post('/api/auth/login').send({ email: ADMIN_USER.email, password: 'senha-do-intruso' });
     expect(intruder.status).toBe(401);
-    expect((await User.findOne({ where: { email: ADMIN_USER.email } }))?.role).toBe('admin');
+    expect((await User.findByEmail(ADMIN_USER.email))?.role).toBe('admin');
   });
 });
 

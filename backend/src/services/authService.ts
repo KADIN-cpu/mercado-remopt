@@ -35,7 +35,7 @@ export function toUserDTO(user: User): UserDTO {
 const invalidCredentials = () => new AppError(401, 'E-mail ou senha incorretos', 'INVALID_CREDENTIALS');
 
 export async function register(input: RegisterInput): Promise<User> {
-  if (await User.findOne({ where: { email: input.email } })) {
+  if (await User.findByEmail(input.email)) {
     throw conflict('Já existe uma conta com este e-mail', 'EMAIL_IN_USE');
   }
   return User.create({
@@ -50,7 +50,7 @@ export async function register(input: RegisterInput): Promise<User> {
 }
 
 export async function login({ email, password }: LoginInput): Promise<User> {
-  const user = await User.findOne({ where: { email } });
+  const user = await User.findByEmail(email);
   // Mesma mensagem para e-mail inexistente e senha errada: não revela quais e-mails têm conta.
   if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
     throw invalidCredentials();
@@ -82,7 +82,7 @@ export async function loginWithGoogle(credential: string): Promise<User> {
 
   const email = payload.email.toLowerCase();
   const existing =
-    (await User.findOne({ where: { googleId: payload.sub } })) ?? (await User.findOne({ where: { email } }));
+    (await User.findOne({ where: { googleId: payload.sub } })) ?? (await User.findByEmail(email));
 
   if (existing) {
     // Conta criada antes com e-mail e senha: passa a aceitar também o Google.

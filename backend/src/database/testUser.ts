@@ -1,5 +1,6 @@
 import { hashPassword } from '../services/passwordService';
 import { User } from '../models';
+import { emailLookupHash } from '../services/cryptoService';
 
 /**
  * Conta de TESTE para quem for avaliar o projeto entrar sem precisar se cadastrar.
@@ -19,7 +20,7 @@ export const TEST_USER = {
  */
 export async function ensureTestUser(): Promise<'created' | 'exists'> {
   const [, created] = await User.findOrCreate({
-    where: { email: TEST_USER.email },
+    where: { emailHash: emailLookupHash(TEST_USER.email) },
     defaults: {
       firstName: TEST_USER.firstName,
       lastName: TEST_USER.lastName,
@@ -51,7 +52,7 @@ export const ADMIN_USER = {
 export async function ensureAdminUser(): Promise<'created' | 'exists'> {
   const passwordHash = await hashPassword(ADMIN_USER.password);
   const [admin, created] = await User.findOrCreate({
-    where: { email: ADMIN_USER.email },
+    where: { emailHash: emailLookupHash(ADMIN_USER.email) },
     defaults: {
       firstName: ADMIN_USER.firstName,
       lastName: ADMIN_USER.lastName,

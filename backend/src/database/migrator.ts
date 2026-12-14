@@ -7,6 +7,8 @@ import * as createUsers from './migrations/004-create-users';
 import * as createSessions from './migrations/005-create-sessions';
 import * as addDelivery from './migrations/006-add-delivery';
 import * as admin from './migrations/007-admin';
+import * as encryptEmails from './migrations/008-encrypt-emails';
+import * as payments from './migrations/009-payments';
 import * as seedProducts from './seeders/001-products';
 
 const context = sequelize.getQueryInterface();
@@ -21,6 +23,8 @@ export const migrator = new Umzug({
     { name: '005-create-sessions', ...createSessions },
     { name: '006-add-delivery', ...addDelivery },
     { name: '007-admin', ...admin },
+    { name: '008-encrypt-emails', ...encryptEmails },
+    { name: '009-payments', ...payments },
   ],
   context,
   storage: new SequelizeStorage({ sequelize, tableName: 'schema_migrations' }),
