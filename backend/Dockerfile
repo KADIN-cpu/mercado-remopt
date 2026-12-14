@@ -7,8 +7,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-COPY tsconfig.json ./
+COPY tsconfig.json tsconfig.build.json vitest.config.mts ./
 COPY src ./src
+COPY tests ./tests
 RUN npm run build
 
 EXPOSE 3001
