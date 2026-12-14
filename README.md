@@ -10,7 +10,9 @@ de perfil opcional), login com e-mail e senha, e login com o Google em um clique
 endereço, o mapa mostra o local e o backend calcula distância, prazo e taxa de entrega. Veja
 [Frete e endereço](#frete-e-endereço-extra). E um **painel do administrador** em `/admin`, com
 dashboard, cadastro de produtos e preços, regras do frete e alerta sonoro de pedido novo. Veja
-[Painel do administrador](#painel-do-administrador-extra).
+[Painel do administrador](#painel-do-administrador-extra). Por fim, **pagamento simulado** (Pix com QR
+Code, cartão no site, ou crédito, débito e dinheiro com troco na entrega) e uma **tela do pedido** com a
+previsão de chegada. Veja [Pagamento e tela do pedido](#pagamento-e-tela-do-pedido-extra).
 
 | Camada | Tecnologia |
 |---|---|
@@ -85,16 +87,17 @@ docker compose run --rm --build backend-test
   principal não é tocado.
 - Como proteção, os testes se recusam a rodar se o nome do banco não terminar em `_test`, porque eles
   apagam os dados antes de cada caso.
-- São 57 testes, divididos em seis arquivos:
+- São 70 testes, divididos em sete arquivos:
 
 | Arquivo | O que cobre |
 |---|---|
 | `tests/orders.test.ts` | **Compra com sucesso:** diminui o estoque, registra a compra e os itens, 0,10 + 0,20 = 0,30, usa o preço do banco e ignora o enviado pelo frontend. **Falta de estoque:** responde 409, a mensagem cita o produto e nada muda no banco (nem os itens que tinham estoque); produto esgotado; 10 compras simultâneas de um produto com estoque 3 resultam em exatamente 3 vendas. **Dados inválidos:** carrinho vazio, quantidade zero, negativa, decimal ou em texto, JSON malformado (400) e produto inexistente (404) |
 | `tests/products.test.ts` | Listagem em ordem alfabética e busca por nome |
 | `tests/history.test.ts` | Histórico em ordem, com itens, e o preço do momento da compra mantido mesmo se o produto mudar depois |
-| `tests/auth.test.ts` | Cadastro (com e sem foto, e-mail repetido, 6 casos de dado inválido), senha guardada só como hash, login, logout, sessão inválida, o login com Google (sem Client ID e com token falso) e a conta de teste (criada uma vez só e funcionando no login) |
+| `tests/auth.test.ts` | Cadastro (com e sem foto, e-mail repetido, 6 casos de dado inválido), senha guardada só como hash, login, logout, sessão inválida, o login com Google (sem Client ID e com token falso) e a conta de teste (criada uma vez só e funcionando no login), e o e-mail criptografado no banco (sem texto puro, hash de busca e login sem diferenciar maiúsculas) |
 | `tests/shipping.test.ts` | Regras do frete (taxa, por km, frete grátis, área e prazo), cotação com endereço e mapa, CEP inválido ou inexistente, endereço fora do mapa, compra com entrega somando o frete, frete grátis a partir de R$ 150, retirada sem frete, recusa fora da área sem alterar nada e endereço salvo na conta |
 | `tests/admin.test.ts` | Acesso ao painel (401 sem login, 403 para cliente), conta admin que não pode ser tomada, dashboard com pedidos atrasados (mais de 5 min), confirmação de pedido, cadastro e edição de produtos com validação, e regras do frete salvas passando a valer na compra |
+| `tests/payments.test.ts` | Pix pago com previsão de retirada; cartão que guarda só bandeira e 4 dígitos (nunca o número nem o CVV); 4 casos de cartão inválido (400); cartão de recusa (402) sem alterar nada; forma de pagamento desconhecida; troco em dinheiro calculado sobre itens + frete; dinheiro insuficiente (422) sem alterar nada; dinheiro sem troco e cartão na entrega; `GET /api/orders/:id` |
 
 Para rodar sem Docker, é preciso um Postgres acessível e
 `DATABASE_URL=postgres://usuario:senha@host:5432/algum_banco_test npm test` dentro de `backend/`.
@@ -316,7 +319,19 @@ explicação.
 
 **Decisões:**
 - **Senha com `scrypt`**, que já vem no Node. Cada senha tem um *salt* aleatório próprio, e a
-  comparação é feita em tempo constante.
+  comparação é feita em tempo constante. É um hash de mão única: nem quem tem acesso ao banco consegue
+  descobrir a senha.
+- **E-mail criptografado no banco** ([`cryptoService.ts`](backend/src/services/cryptoService.ts)).
+  O banco não guarda o e-mail em texto. Ficam duas colunas:
+  - `email_encrypted`: o e-mail cifrado com AES-256-GCM. Dá para decifrar com a chave para mostrar na
+    tela da conta, e cada valor usa um IV aleatório, então o mesmo e-mail nunca gera o mesmo texto.
+  - `email_hash`: um HMAC-SHA256 do e-mail, sempre igual para o mesmo e-mail. É por ele que o login
+    acha a conta e que o banco impede dois cadastros com o mesmo e-mail (coluna `UNIQUE`).
+
+  A chave vem de `DATA_ENCRYPTION_KEY` no `.env`. Vazia, usa uma chave de desenvolvimento, que serve
+  só para uso local. Em produção, a chave seria longa, aleatória e secreta, e não pode ser trocada
+  depois, porque os e-mails já salvos dependem dela. No código, `user.email` continua funcionando: é um
+  campo virtual do Sequelize que cifra ao gravar e decifra ao ler.
 - **Sessão em cookie `httpOnly`** com um token aleatório. O JavaScript da página não consegue ler o
   cookie, e no banco fica só o hash SHA-256 do token: quem visse o banco não conseguiria usar as
   sessões. Escolhi isso em vez de JWT porque assim o logout apaga a sessão de verdade.
@@ -455,8 +470,71 @@ chegou! Pedido Nº 0007 · R$ 66,25 · entrega", com o botão **Ver pedido**. O 
 
 ---
 
+## Pagamento e tela do pedido (extra)
+
+**É uma simulação: nenhum valor é cobrado e nenhum dado de cartão de verdade deve ser usado.**
+
+No carrinho, depois da entrega, a pessoa escolhe como pagar:
+
+| Quando | Formas |
+|---|---|
+| **Pagar agora** | **Pix:** abre uma tela com QR Code, "copia e cola" e o botão "Simular pagamento confirmado". **Crédito** ou **débito no site:** número, nome, validade e CVV |
+| **Pagar na entrega/retirada** | **Crédito** ou **débito** na maquininha, ou **dinheiro**. No dinheiro, "Preciso de troco" pede "Troco para quanto?" e mostra o troco na hora |
+
+**Cartões de teste:**
+
+| Número | Resultado |
+|---|---|
+| `4111 1111 1111 1111` | aprovado |
+| `4000 0000 0000 0002` | recusado ("Pagamento recusado pela operadora"), e nada é gravado |
+
+Use qualquer validade futura e qualquer CVV.
+
+**Depois de pagar**, a pessoa vai para a tela **`/pedido/:id`**, que mostra:
+- **a previsão:** "Pagamento aprovado!" ou "Pedido confirmado!", com a **previsão de chegada** (por
+  exemplo, 04:08, "em cerca de 30 min · entre 04:03 e 04:18") ou, na retirada, a hora em que o pedido
+  fica pronto;
+- **as etapas estimadas:** pedido recebido → separando os produtos → saiu para entrega → entregue;
+- **o resumo:** pagamento, endereço, itens, frete, total e troco.
+
+A forma de pagamento também aparece no histórico e no painel do admin. Para "dinheiro na entrega", o
+painel mostra o troco que o entregador precisa levar.
+
+**Regras no backend:**
+- **O troco é calculado no backend**, sobre o total real (itens + frete). Se o dinheiro informado for
+  menor que o total, a resposta é `422 INSUFFICIENT_CASH` e a compra inteira é desfeita.
+- **O cartão é validado no backend:** algoritmo de Luhn, validade não vencida e CVV com 3 ou 4 dígitos.
+  Dado inválido vira `400`. O banco **guarda só a bandeira e os 4 últimos dígitos**; o número completo e
+  o CVV nunca são gravados.
+- **O cartão de recusa responde `402 PAYMENT_DECLINED`** antes de qualquer coisa ser gravada, seguindo
+  a mesma regra de tudo ou nada da compra.
+- **A previsão fica salva no pedido** (`estimated_ready_at`). Na entrega, ela vem da separação mais o
+  trajeto; na retirada, só da separação.
+
+**Rotas:**
+
+| Método e caminho | Recebe | Devolve |
+|---|---|---|
+| `POST /api/orders` | agora aceita também `payment: { method, card?: { number, holder, expiry, cvv }, cashGivenCents? }`. `method` é `pix`, `credito`, `debito`, `entrega_credito`, `entrega_debito` ou `entrega_dinheiro` | o pedido ganha `payment { method, status, cardBrand, cardLast4, cashGivenCents, changeCents }` e `estimatedReadyAt`. `400` para dados inválidos, `402` para cartão recusado, `422` para dinheiro insuficiente |
+| `GET /api/orders/:id` | id do pedido | o pedido completo (tela de acompanhamento). `404` se não existe |
+
+**Decisões:**
+- **O QR Code do Pix é de propósito inválido para bancos.** Um Pix de verdade segue o padrão BR Code,
+  com uma chave e um dígito verificador. Se eu gerasse um QR nesse formato com uma chave inventada, um
+  app de banco poderia tentar pagar essa chave. Por isso o QR carrega só o texto "SIMULACAO PIX…
+  NAO PAGUE", que qualquer banco recusa.
+- **No Pix, o pedido só é criado quando o pagamento é "confirmado"**, para não segurar estoque de um
+  Pix que ninguém pagou.
+- **`payment` é opcional na API**, para as compras do enunciado (só `items`) continuarem funcionando
+  igual. A tela sempre envia a forma de pagamento.
+
+---
+
 ## O que ficou faltando / o que faria com mais tempo
 
+- **Pagamento de verdade** com um gateway (Mercado Pago, Stripe, Pagar.me): o cartão seria digitado
+  num campo do próprio gateway e o site nunca veria o número; o Pix viria com BR Code real e
+  confirmação por webhook.
 - **Paginação** na lista de produtos e no histórico. Hoje as duas rotas devolvem tudo.
 - **Tela de administração** para cadastrar e editar produtos.
 - **Testes no frontend**, principalmente do `cartSlice` (limite de estoque, sincronização) e do fluxo
