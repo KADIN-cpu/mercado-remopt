@@ -25,5 +25,17 @@ services:
       db:
         condition: service_healthy
 
+  # Só roda sob demanda: docker compose run --rm backend-test
+  # Usa um banco separado (mercado_test), criado automaticamente pelos testes.
+  backend-test:
+    build: ./backend
+    profiles: ["test"]
+    command: npm test
+    environment:
+      DATABASE_URL: postgres://mercado:mercado@db:5432/mercado_test
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db-data:
