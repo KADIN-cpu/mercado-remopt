@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ensureTestUser, TEST_USER } from '../src/database/testUser';
 import { Session, User } from '../src/models';
 import { app } from './helpers';
 
@@ -154,5 +155,17 @@ describe('Login com Google', () => {
     expect(res.status).toBe(401);
     expect(res.body.code).toBe('INVALID_GOOGLE_TOKEN');
     expect(await User.count()).toBe(0);
+  });
+});
+
+describe('Conta de teste', () => {
+  it('é criada na subida, permite entrar e não duplica quando roda de novo', async () => {
+    expect(await ensureTestUser()).toBe('created');
+    expect(await ensureTestUser()).toBe('exists');
+    expect(await User.count({ where: { email: TEST_USER.email } })).toBe(1);
+
+    const res = await request(app).post('/api/auth/login').send({ email: TEST_USER.email, password: TEST_USER.password });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ firstName: 'Teste', lastName: 'Mercadinho', email: TEST_USER.email });
   });
 });

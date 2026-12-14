@@ -38,6 +38,22 @@ com 12 produtos de exemplo, todos com estoques diferentes e 2 deles esgotados.
 Para parar: `docker compose down`. Para parar **e apagar o banco** (volta aos produtos iniciais na
 próxima subida): `docker compose down -v`.
 
+### Conta de teste
+
+Para entrar sem precisar se cadastrar, use a conta de teste em http://localhost:3000/entrar:
+
+| Campo | Valor |
+|---|---|
+| E-mail | `teste@example.com` |
+| Senha | `Mercadinho@2026` |
+| Nome | Teste Mercadinho |
+
+- **Sempre existe no banco:** o backend confere a conta em toda subida
+  ([`testUser.ts`](backend/src/database/testUser.ts)). Se ela for apagada, ou se o banco for zerado com
+  `docker compose down -v`, é criada de novo. Se já existir, nada muda.
+- **Não é uma conta real:** `example.com` é um domínio reservado para exemplos. É uma conta só para
+  avaliação e não deve ser usada fora do ambiente local.
+
 ## Como rodar os testes
 
 Os testes automatizados são do backend e também rodam pelo Docker:
@@ -50,14 +66,14 @@ docker compose run --rm --build backend-test
   principal não é tocado.
 - Como proteção, os testes se recusam a rodar se o nome do banco não terminar em `_test`, porque eles
   apagam os dados antes de cada caso.
-- São 40 testes, divididos em quatro arquivos:
+- São 41 testes, divididos em quatro arquivos:
 
 | Arquivo | O que cobre |
 |---|---|
 | `tests/orders.test.ts` | **Compra com sucesso:** diminui o estoque, registra a compra e os itens, 0,10 + 0,20 = 0,30, usa o preço do banco e ignora o enviado pelo frontend. **Falta de estoque:** responde 409, a mensagem cita o produto e nada muda no banco (nem os itens que tinham estoque); produto esgotado; 10 compras simultâneas de um produto com estoque 3 resultam em exatamente 3 vendas. **Dados inválidos:** carrinho vazio, quantidade zero, negativa, decimal ou em texto, JSON malformado (400) e produto inexistente (404) |
 | `tests/products.test.ts` | Listagem em ordem alfabética e busca por nome |
 | `tests/history.test.ts` | Histórico em ordem, com itens, e o preço do momento da compra mantido mesmo se o produto mudar depois |
-| `tests/auth.test.ts` | Cadastro (com e sem foto, e-mail repetido, 6 casos de dado inválido), senha guardada só como hash, login, logout, sessão inválida e o login com Google (sem Client ID e com token falso) |
+| `tests/auth.test.ts` | Cadastro (com e sem foto, e-mail repetido, 6 casos de dado inválido), senha guardada só como hash, login, logout, sessão inválida, o login com Google (sem Client ID e com token falso) e a conta de teste (criada uma vez só e funcionando no login) |
 
 Para rodar sem Docker, é preciso um Postgres acessível e
 `DATABASE_URL=postgres://usuario:senha@host:5432/algum_banco_test npm test` dentro de `backend/`.
