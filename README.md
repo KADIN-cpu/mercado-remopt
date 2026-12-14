@@ -197,8 +197,9 @@ um único item. Achei mais útil do que recusar a compra.
 
 **Migrações e seed com Umzug.** O Umzug é a biblioteca que o próprio `sequelize-cli` usa por baixo. As
 migrações ficam numa lista explícita em TypeScript, o que funciona igual rodando com `tsx` ou depois de
-compilado. O seed tem controle próprio (tabela `schema_seeds`), então roda uma única vez e reiniciar o
-container não duplica os produtos. Tudo roda automaticamente antes da API subir.
+compilado. O seed é uma lista separada, mas fica registrado na mesma tabela das migrações
+(`schema_migrations`, com o nome `001-products`), então roda uma única vez e reiniciar o container não
+duplica os produtos. Tudo roda automaticamente antes da API subir.
 
 **Express 5.** Erros lançados em handlers `async` chegam sozinhos ao middleware de erro, sem
 `try/catch` em cada rota. Os erros esperados são `AppError` (status, mensagem e código); o resto vira
