@@ -4,6 +4,10 @@ Teste técnico de estágio em desenvolvimento web. É um pequeno mercado online:
 coloca alguns no carrinho e finaliza a compra. A compra fica registrada no banco e o estoque de cada
 produto diminui. Se faltar estoque de algum item, nada é registrado.
 
+Como extra, o site tem **contas de usuário**: cadastro (nome, sobrenome, gênero, e-mail, senha e foto
+de perfil opcional), login com e-mail e senha, e login com o Google em um clique. Veja
+[Contas de usuário](#contas-de-usuário-extra).
+
 | Camada | Tecnologia |
 |---|---|
 | Backend | Node.js 24, TypeScript, Express 5 |
@@ -46,13 +50,14 @@ docker compose run --rm --build backend-test
   principal não é tocado.
 - Como proteção, os testes se recusam a rodar se o nome do banco não terminar em `_test`, porque eles
   apagam os dados antes de cada caso.
-- São 24 testes, divididos em três arquivos:
+- São 40 testes, divididos em quatro arquivos:
 
 | Arquivo | O que cobre |
 |---|---|
 | `tests/orders.test.ts` | **Compra com sucesso:** diminui o estoque, registra a compra e os itens, 0,10 + 0,20 = 0,30, usa o preço do banco e ignora o enviado pelo frontend. **Falta de estoque:** responde 409, a mensagem cita o produto e nada muda no banco (nem os itens que tinham estoque); produto esgotado; 10 compras simultâneas de um produto com estoque 3 resultam em exatamente 3 vendas. **Dados inválidos:** carrinho vazio, quantidade zero, negativa, decimal ou em texto, JSON malformado (400) e produto inexistente (404) |
 | `tests/products.test.ts` | Listagem em ordem alfabética e busca por nome |
 | `tests/history.test.ts` | Histórico em ordem, com itens, e o preço do momento da compra mantido mesmo se o produto mudar depois |
+| `tests/auth.test.ts` | Cadastro (com e sem foto, e-mail repetido, 6 casos de dado inválido), senha guardada só como hash, login, logout, sessão inválida e o login com Google (sem Client ID e com token falso) |
 
 Para rodar sem Docker, é preciso um Postgres acessível e
 `DATABASE_URL=postgres://usuario:senha@host:5432/algum_banco_test npm test` dentro de `backend/`.
@@ -133,6 +138,22 @@ Confere se a API e o banco estão no ar.
 
 - **Devolve:** `200 { "status": "ok" }`
 
+### Rotas de conta (`/api/auth`)
+
+| Método e caminho | Recebe | Devolve |
+|---|---|---|
+| `GET /api/auth/config` | nada | `200 { "googleClientId": "..." \| null }`, para a tela saber se mostra o botão do Google |
+| `POST /api/auth/register` | `{ firstName, lastName, gender, email, password, avatar? }` | `201` com o usuário, e já deixa logado (cookie). `400` para dados inválidos, `409 EMAIL_IN_USE` |
+| `POST /api/auth/login` | `{ email, password }` | `200` com o usuário e o cookie. `401 INVALID_CREDENTIALS` |
+| `POST /api/auth/google` | `{ credential }` (ID token do botão do Google) | `200` com o usuário e o cookie. `401 INVALID_GOOGLE_TOKEN`, `503 GOOGLE_NOT_CONFIGURED` |
+| `GET /api/auth/me` | cookie de sessão | `200` com o usuário, ou `401 NOT_AUTHENTICATED` |
+| `POST /api/auth/logout` | cookie de sessão | `204`, e apaga a sessão |
+
+- **`gender`** aceita `feminino`, `masculino`, `outro` ou `nao_informar`.
+- **`avatar`** é opcional: uma imagem PNG, JPEG ou WebP em data URL.
+- **O usuário devolvido** tem o formato
+  `{ id, firstName, lastName, gender, email, avatarUrl, hasGoogle }`. A senha nunca é devolvida.
+
 ### Formato dos erros
 
 Todo erro tem o mesmo formato: `{ "error": "mensagem para a pessoa", "code": "CODIGO", "details": ... }`.
@@ -143,7 +164,7 @@ sem expor detalhes internos.
 
 ## O caminho de uma compra
 
-1. **Tela** ([`CartPanel.tsx`](frontend/src/components/CartPanel.tsx)): ao clicar em "Finalizar compra",
+1. **Tela** ([`CartDrawer.tsx`](frontend/src/components/CartDrawer.tsx)): ao clicar em "Finalizar compra",
    o frontend envia `POST /api/orders` só com `productId` e `quantity` de cada item.
 2. **Rota** ([`orderRoutes.ts`](backend/src/routes/orderRoutes.ts)): chama a validação e o serviço.
 3. **Validação** ([`orderValidation.ts`](backend/src/validation/orderValidation.ts)): recusa dados
@@ -218,12 +239,59 @@ quantidade nunca passa do estoque.
 **Busca no frontend filtra a lista já carregada.** Com poucos produtos é instantâneo e não interfere no
 carrinho. A API também aceita `?search=`, pensando numa lista maior.
 
-**Visual.** Uma mercearia de bairro: fundo cor de papel, texto escuro e um único destaque verde para a
-ação principal. Títulos em serifa (Fraunces) e preços em fonte mono. Os produtos são "ilustrados" com
-etiquetas tipográficas (iniciais e embalagem), sem fotos.
+**Visual de loja online.** O layout segue o que as pessoas já conhecem de lojas grandes:
+- cabeçalho com busca, conta e ícone do carrinho;
+- produtos em cartões, com preço em destaque e estoque com cores ("Só restam 3 unidades");
+- ordenação e opção de ocultar esgotados;
+- carrinho numa gaveta lateral.
+
+A identidade é própria: verde-escuro e o nome "Mercadinho" em serifa itálica. As imagens dos produtos
+são ilustrações em SVG desenhadas no código (pacote, garrafa, caixa de leite e bala), sem fotos de
+terceiros. No celular os produtos ficam em 2 colunas.
 
 **Imagem do backend com devDependencies.** A mesma imagem roda a API e os testes, o que deixa o
 `docker compose` simples. Numa aplicação real eu separaria uma imagem enxuta de produção.
+
+---
+
+## Contas de usuário (extra)
+
+Não é pedido no enunciado. Foi um extra para a loja parecer um site de vendas de verdade.
+
+**O que tem:**
+- **Cadastro** em `/cadastro`: nome, sobrenome, gênero (Feminino, Masculino, Outro ou Prefiro não
+  informar), e-mail, senha (mínimo 8 caracteres) e foto de perfil opcional, com prévia antes de enviar.
+- **Login** em `/entrar` com e-mail e senha.
+- **Login com o Google**: um clique, sem a pessoa digitar nada. Na primeira vez, a conta é criada com
+  nome, e-mail e foto do Google. Se já existia uma conta com o mesmo e-mail, ela passa a aceitar
+  também o Google.
+- No cabeçalho aparecem a foto (ou as iniciais) e "Olá, Nome", com um menu para o histórico e para sair.
+
+**Como ativar o login com Google.** Ele precisa de um *Client ID* do Google, que cada pessoa cria na
+própria conta. Sem ele, o resto do site funciona normalmente e o botão aparece desativado, com uma
+explicação.
+
+1. Em https://console.cloud.google.com/apis/credentials, crie uma credencial **ID do cliente OAuth**
+   do tipo **Aplicativo da Web**, com a origem JavaScript autorizada `http://localhost:3000`.
+2. Copie `.env.example` para `.env` na raiz e preencha `GOOGLE_CLIENT_ID=...`.
+3. Rode `docker compose up -d` de novo.
+
+**Decisões:**
+- **Senha com `scrypt`**, que já vem no Node. Cada senha tem um *salt* aleatório próprio, e a
+  comparação é feita em tempo constante.
+- **Sessão em cookie `httpOnly`** com um token aleatório. O JavaScript da página não consegue ler o
+  cookie, e no banco fica só o hash SHA-256 do token: quem visse o banco não conseguiria usar as
+  sessões. Escolhi isso em vez de JWT porque assim o logout apaga a sessão de verdade.
+- **Mesma mensagem** para e-mail inexistente e senha errada, para não revelar quais e-mails têm conta.
+- **Google validado no backend**: o frontend só repassa o *ID token*. O backend confere a assinatura,
+  se o token foi emitido para o nosso Client ID e se o e-mail é verificado.
+- **Foto de perfil reduzida no navegador** (recorte quadrado, 256×256, JPEG) antes do envio, o que
+  deixa cada foto com cerca de 20 a 40 KB. Ela é guardada no próprio banco como data URL, o que
+  dispensa um serviço de arquivos para um projeto deste tamanho.
+- **Gênero é opcional no banco**, porque o Google não informa. No cadastro pelo site ele é obrigatório,
+  com a opção "Prefiro não informar".
+- **As compras continuam sem dono.** Por enquanto, a conta só identifica quem está navegando; ligar
+  cada compra ao usuário é o próximo passo natural.
 
 ---
 
@@ -235,7 +303,8 @@ etiquetas tipográficas (iniciais e embalagem), sem fotos.
   de finalizar compra.
 - **Proteção contra compra duplicada**, com uma chave de idempotência no `POST /api/orders`. Hoje o
   botão fica desativado durante o envio, mas um retry de rede poderia gerar duas compras.
-- **Usuários e autenticação**, para que cada pessoa veja só o próprio histórico.
+- **Ligar as compras ao usuário logado**, para que cada pessoa veja só o próprio histórico, além de
+  "esqueci minha senha", edição do perfil e limite de tentativas de login.
 - Imagem de produção do backend sem devDependencies, logs estruturados e uma biblioteca de validação
   (como Zod) se a API crescer.
 - O `npm audit` aponta um aviso moderado no pacote `uuid`, que vem como dependência do Sequelize 6. A
@@ -264,7 +333,10 @@ ajuda dele têm a linha `Co-Authored-By: Claude`.
   concorrência falha. Também revisei os valores esperados nos testes; numa delas, a conta errada estava
   no próprio teste, não no código.
 - **Pelo navegador:** adicionar ao carrinho, limite de estoque, erro de estoque causado por outra compra
-  no meio do caminho, compra confirmada, histórico e layout no celular.
+  no meio do caminho, compra confirmada, histórico e layout no celular. Nas contas: cadastro com foto,
+  sessão mantida ao recarregar a página, senha errada, login, logout e o botão do Google desativado
+  sem Client ID. O login com Google de ponta a ponta depende de um Client ID real e não foi testado
+  com uma conta Google.
 - **Lendo o código** e o caminho de uma compra, da tela até o banco, para conseguir explicar e alterar
   cada parte.
 
@@ -281,16 +353,16 @@ ajuda dele têm a linha `Co-Authored-By: Claude`.
 │   │   ├── server.ts           # sobe a API
 │   │   ├── config/env.ts
 │   │   ├── database/           # conexão, migrações, seed e o script que roda tudo na subida
-│   │   ├── models/             # Product, Order, OrderItem e associações
-│   │   ├── routes/             # /api/products e /api/orders
-│   │   ├── services/           # regras de negócio (a compra fica em orderService.ts)
-│   │   ├── validation/         # validação do corpo da compra
+│   │   ├── models/             # Product, Order, OrderItem, User, Session e associações
+│   │   ├── routes/             # /api/products, /api/orders e /api/auth
+│   │   ├── services/           # regras de negócio (compra em orderService.ts; contas em authService.ts)
+│   │   ├── validation/         # validação dos corpos de compra e de cadastro/login
 │   │   ├── errors/ e middlewares/
 │   └── tests/                  # Vitest + Supertest
 └── frontend/
     └── src/
-        ├── app/                # páginas: / (produtos + carrinho) e /historico
-        ├── components/         # ProductsPage, ProductRow, CartPanel, OrderHistory...
-        ├── store/              # Redux Toolkit (carrinho)
-        └── lib/                # cliente da API, formatação e tema do MUI
+        ├── app/                # páginas: / (loja), /historico, /entrar e /cadastro
+        ├── components/         # Header, ProductCard, CartDrawer, OrderHistory, auth/...
+        ├── store/              # Redux Toolkit: carrinho, produtos, conta e interface
+        └── lib/                # cliente da API, formatação, foto de perfil e tema do MUI
 ```
