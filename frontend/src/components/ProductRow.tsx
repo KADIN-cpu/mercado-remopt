@@ -49,7 +49,7 @@ export function ProductRow({ product, index }: { product: Product; index: number
       <ProductMark id={product.id} name={product.name} soldOut={soldOut} />
 
       <Box sx={{ minWidth: 0 }}>
-        <Typography variant="h3" component="h3" sx={{ color: soldOut ? 'text.secondary' : 'text.primary' }}>
+        <Typography variant="h3" component="h2" sx={{ color: soldOut ? 'text.secondary' : 'text.primary' }}>
           {product.name}
         </Typography>
         <Box sx={{ display: 'flex', gap: 2, mt: 0.5, alignItems: 'baseline', flexWrap: 'wrap' }}>
