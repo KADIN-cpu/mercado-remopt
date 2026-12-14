@@ -1,5 +1,6 @@
 'use client';
 
+import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import LogoutIcon from '@mui/icons-material/Logout';
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
@@ -121,6 +122,14 @@ export function Header() {
                   </Box>
                 </Box>
                 <Divider />
+                {user.role === 'admin' && (
+                  <MenuItem component={Link} href="/admin" onClick={() => setMenuAnchor(null)}>
+                    <ListItemIcon>
+                      <DashboardOutlinedIcon fontSize="small" />
+                    </ListItemIcon>
+                    Painel do administrador
+                  </MenuItem>
+                )}
                 <MenuItem component={Link} href="/historico" onClick={() => setMenuAnchor(null)}>
                   <ListItemIcon>
                     <ReceiptLongOutlinedIcon fontSize="small" />
@@ -142,6 +151,13 @@ export function Header() {
                 <Typography sx={{ fontSize: '0.72rem', opacity: 0.85, lineHeight: 1.2 }}>Olá, faça seu login</Typography>
                 <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, lineHeight: 1.2 }}>Entrar ou cadastrar</Typography>
               </Box>
+            </ButtonBase>
+          )}
+
+          {user?.role === 'admin' && (
+            <ButtonBase component={Link} href="/admin" sx={{ ...headerButtonSx, gap: 0.75, bgcolor: 'rgba(255,255,255,0.12)' }}>
+              <DashboardOutlinedIcon fontSize="small" />
+              <Typography sx={{ fontSize: '0.85rem', fontWeight: 700 }}>Painel</Typography>
             </ButtonBase>
           )}
 

@@ -26,6 +26,8 @@ export interface Order {
   /** Itens + frete. */
   totalCents: number;
   delivery: { type: DeliveryType; address: string | null; distanceMeters: number | null };
+  /** Quando o admin confirmou o pedido (nulo = novo, aguardando). */
+  acknowledgedAt: string | null;
   items: OrderItem[];
 }
 
@@ -83,6 +85,7 @@ export interface User {
   avatarUrl: string | null;
   hasGoogle: boolean;
   address: SavedAddress | null;
+  role: 'cliente' | 'admin';
 }
 
 export interface RegisterInput {
@@ -92,6 +95,27 @@ export interface RegisterInput {
   email: string;
   password: string;
   avatar: string | null;
+}
+
+export interface ShippingRules {
+  baseFeeCents: number;
+  perKmCents: number;
+  freeShippingFromCents: number;
+  maxDistanceMeters: number;
+  preparationMinutes: number;
+}
+
+export interface Dashboard {
+  orders: { total: number; today: number; pending: number; overdue: number };
+  revenue: { totalCents: number; todayCents: number };
+  products: { total: number; outOfStock: number; lowStock: Product[] };
+  ackDeadlineMinutes: number;
+}
+
+export interface ProductInput {
+  name: string;
+  priceCents: number;
+  stock: number;
 }
 
 export class ApiError extends Error {
@@ -150,4 +174,16 @@ export const api = {
   login: (email: string, password: string) => post<User>('/auth/login', { email, password }),
   loginWithGoogle: (credential: string) => post<User>('/auth/google', { credential }),
   logout: () => post<null>('/auth/logout'),
+
+  admin: {
+    dashboard: () => request<Dashboard>('/admin/dashboard'),
+    orders: () => request<Order[]>('/admin/orders'),
+    acknowledge: (id: number) => post<Order>(`/admin/orders/${id}/acknowledge`),
+    createProduct: (input: ProductInput) => post<Product>('/admin/products', input),
+    updateProduct: (id: number, changes: Partial<ProductInput>) =>
+      request<Product>(`/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify(changes) }),
+    shippingRules: () => request<ShippingRules>('/admin/shipping-rules'),
+    saveShippingRules: (rules: ShippingRules) =>
+      request<ShippingRules>('/admin/shipping-rules', { method: 'PUT', body: JSON.stringify(rules) }),
+  },
 };
