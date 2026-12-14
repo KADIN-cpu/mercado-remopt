@@ -3,7 +3,7 @@ import { afterAll, beforeEach } from 'vitest';
 import { sequelize } from '../src/database/sequelize';
 
 beforeEach(async () => {
-  await sequelize.query('TRUNCATE order_items, orders, products RESTART IDENTITY CASCADE');
+  await sequelize.query('TRUNCATE order_items, orders, products, sessions, users RESTART IDENTITY CASCADE');
 });
 
 afterAll(async () => {
