@@ -6,3 +6,7 @@ coverage/
 .env
 .env.local
 .DS_Store
+frontend/AGENTS.md
+frontend/CLAUDE.md
+next-env.d.ts
+*.tsbuildinfo
